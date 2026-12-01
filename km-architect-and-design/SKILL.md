@@ -1,6 +1,6 @@
 ---
 name: km-architect-and-design
-version: 1.0.0
+version: 1.1.0
 description: Creates an evidence-backed, implementation-ready technical design and optionally files an implementation ticket when explicitly requested. Use for an RFC, ADR, architecture proposal, major refactor plan, migration design, or new-system design. Do not use for implementation, a brief opinion, or review-only feedback on an existing document.
 ---
 
@@ -106,6 +106,7 @@ sections below:
 ## Security, Privacy, and Operational Considerations
 ## Migration and Rollback
 ## Validation Strategy
+## Delivery Contract
 ## Risks and Mitigations
 ## Decision Records
 ## Open Questions
@@ -118,6 +119,23 @@ and acceptance criteria, but do not implement the design.
 For each material decision record, state its context, decision, rationale, and
 consequences. Tie requirements to the proposed behavior and validation plan so
 an implementer can determine what must be true at completion.
+
+The **Delivery Contract** is what lets `/km-burndown` plan tiny PRs and
+`/km-implement` build them without guessing. Include:
+
+- **Acceptance criteria** with stable ids (`AC1`, `AC2`, ...), each one
+  observable and falsifiable (behavior, input, expected result, negative
+  path), never "works well". Mark each *must* or *should*.
+- **Validation commands** discovered from the repository (exact focused
+  test/build/lint commands), or the named gap when none exist.
+- **Existing owners to reuse**: the files, modules and interfaces the change
+  must extend, so workers do not invent parallel machinery.
+- **Increment map**: the design cut into increments that could each merge
+  alone on the default branch (target about 3 changed files including tests),
+  noting which increments need an earlier one's merged code. These are hints
+  for burndown, not preassigned PRs or a task list.
+- **Owner decisions still open**, each with a named owner and the increments
+  it blocks.
 
 ### 5. Review and Refine
 
@@ -141,6 +159,9 @@ Before declaring the design ready:
    compatibility concern, and material risk.
 3. Confirm that the validation strategy has observable acceptance criteria and
    that the migration or rollback path is viable when change is not atomic.
+   Confirm the Delivery Contract is complete: every *must* requirement maps to
+   an acceptance criterion id, validation command or named gap, and an
+   increment; no increment depends on an unmerged sibling.
 4. Run only existing, relevant documentation or repository checks. If a
    required check or source is unavailable, report the blocker and its impact.
 
@@ -189,7 +210,10 @@ not constitute approval of the design or authorization to implement it.
    or claim success from an unverified write. When verified, return the ticket
    URL and the exact next invocation `/km-burndown <ticket-url>`. Do not
    invoke burndown or implement automatically. Burndown snapshots current
-   progress and hands an immutable plan plus SHA-256 to `/km-implement`.
+   progress and hands an immutable plan plus SHA-256 to `/km-implement`;
+   `/km-drive <ticket-url>` runs that whole loop to completion. Copy the
+   Delivery Contract (criteria ids, validation commands, owners to reuse,
+   increment map, open decisions) into the ticket body so it is self-contained.
 
 ## Output
 
@@ -201,5 +225,6 @@ Return:
 - validation performed and any blocked checks; and
 - open questions, assumptions, and any authorization needed for delivery;
 - when ticket publication was requested and verified, the ticket URL and
-  status followed by `/km-burndown <ticket-url>`; otherwise, only the
+  status followed by `/km-drive <ticket-url>` (or `/km-burndown <ticket-url>`
+  for a plan only); otherwise, only the
   unpublished draft and blocker, with no burndown invocation.

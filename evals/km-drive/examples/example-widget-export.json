@@ -1,0 +1,8 @@
+{
+  "id": "example-widget-export",
+  "repo_path": "~/workspace/km/example-repo",
+  "base_sha": "REPLACE_WITH_PRE_WORK_SHA",
+  "ticket": "example/repo#1",
+  "truth_paths": ["src/export.go", "src/export_test.go"],
+  "expect": {"status": "ready", "max_slices": 2, "min_path_recall": 0.5}
+}

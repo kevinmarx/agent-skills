@@ -27,6 +27,13 @@ hosts; Copilot-specific modes are not available in Claude Code.
   keep semantic extraction in the skill and cover the validator with fixtures.
 - The top-level `README.md` should list all available skills
 
+## Evals
+
+`evals/<skill>/` holds stdlib-only eval harnesses. They are not skills (no
+`SKILL.md`) and are not installed. `evals/km-drive/` scores `/km-burndown`
+plans; see its README. `km-burndown/validate_plan.py` is the shared plan
+contract checker.
+
 ## Adding a new skill
 
 1. Create a directory named after the skill

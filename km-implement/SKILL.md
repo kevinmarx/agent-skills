@@ -1,6 +1,6 @@
 ---
 name: km-implement
-version: 1.1.0
+version: 1.2.0
 description: Implement a supplied plan document as the smallest independently mergeable, non-stacked pull requests, using Copilot fleet or subagents and an already-active autopilot session. Use when asked to execute a plan into standalone PRs, not when merely asked to design or discuss a plan.
 ---
 
@@ -19,13 +19,20 @@ planned PR's changes.
   For a saved `/km-burndown` file, require the expected SHA-256 in the
   invocation and compare it with the file's exact bytes before acting; a
   missing or mismatched hash blocks implementation. A pasted plan does not
-  require a file hash. Treat the hash as plain-language plan identity, not a
+  require a file hash. When the plan contains a `json km-plan` block, run
+  `python3 -I <km-burndown-dir>/validate_plan.py <plan> --sha256 <hash>` (it
+  checks the hash and the block) and treat the block as authoritative for
+  slice ids, paths, file budget, validation commands, done checks and briefs.
+  If the script is not installed, check those fields by hand. An invocation may
+  restrict work to named slice ids; do only those. Treat the hash as plain-language plan identity, not a
   CLI flag.
 - This is a prompt-driven skill, not a tool that executes slash commands or
   changes the parent session's mode. Reuse active Copilot autopilot. If it is
   inactive or unverified, explain once that the user can enable `/autopilot`
   (or cycle modes with Shift+Tab), then prepare the plan without claiming
-  hands-free mode is on. The user can invoke `/fleet /km-implement @docs/plan.md`
+  hands-free mode is on. In Claude Code there is no autopilot toggle: use the
+  Agent tool for one worker per slice worktree, and `/km-drive` or `ship-it`
+  for review/merge. The user can invoke `/fleet /km-implement @docs/plan.md`
   afterward; available native subagent tools do not require pretending to
   toggle fleet. Do not spawn a nested Copilot CLI, recursively invoke this
   skill, change settings, or grant permissions to self-enable either mode.
@@ -242,6 +249,13 @@ Human approvals, auth failures, external holds, and permission denials are
 blockers, not success. Do not poll indefinitely or evade budgets. Checkpoint
 pending CI/review with live status and named next actions. A user stop remains
 latched until resumed; do not relaunch workers to work around it.
+
+When invoked by `/km-drive` or asked for a machine report, end with one fenced
+`json km-implement-result/v1` block: `{"schema": "km-implement-result/v1",
+"slices": [{"id", "status": "published|blocked|over_budget|incomplete",
+"pr_url", "head_sha", "changed_files", "validation": [{"cmd", "result"}],
+"blockers": []}]}`. `changed_files` is the actual full-PR diff count; never
+report `published` over budget.
 
 Report each slice PR mapped to plan requirements, implementation/publication
 status, head-bound validation and CI/review status, and named blockers or gaps.

@@ -7,9 +7,17 @@ evidence when the ticket requires it. It reports what is implemented separately
 from what has actually passed acceptance.
 
 The output groups remaining code into independently mergeable, complete PR
-slices targeting **10 or fewer changed files per PR**, including tests, docs,
+slices targeting **3 or fewer changed files per PR**, including tests, docs,
 configuration and generated files. Each slice lists its expected changed paths
 and total; `/km-implement` must check the actual full PR diff before publication.
+Work that needs this round's code goes under `later` and is planned in the next
+round, after `/km-drive` merges and re-snapshots the ticket.
+
+Each plan carries one fenced `json km-plan` block (schema `km-plan/v1`) with
+criteria, slices (paths, file budget, validation commands, done checks, worker
+brief), holds and in-flight PRs. `validate_plan.py` (stdlib only) checks it and
+prints the plan's SHA-256: `python3 -I km-burndown/validate_plan.py PLAN.md`.
+Run the tests with `python3 -I -m unittest discover -s km-burndown/tests`.
 Required tests and safeguards stay with their behavior. A slice that cannot
 safely fit needs your approval for a larger PR or revised scope, not an
 automatic exception.

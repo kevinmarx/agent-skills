@@ -17,7 +17,7 @@ implementation ticket for `/km-burndown`; it never starts implementation.
 Turn a GitHub issue or accessible ticket into a sourced, agent-ready burndown:
 verify current implementation and live evidence, separate completed work from
 acceptance gaps, and write a versioned plan with standalone PR slices for
-`/km-implement`, targeting 10 or fewer changed files per PR.
+`/km-implement`, targeting 3 or fewer changed files per PR.
 
 ### km-implement
 
@@ -25,6 +25,13 @@ Turn a plan document into todos and the smallest independently mergeable PRs.
 Uses Copilot CLI autopilot with fleet or subagents in isolated worktrees.
 Dependencies stay inside a PR: no stacked branches, prerequisite PRs, or
 waiting for another plan PR to merge.
+
+### km-drive
+
+The loop that completes a ticket: burndown, validate the plan, implement the
+ready tiny-PR slices, merge them with `ship-it`, then re-snapshot the ticket
+until every criterion is proven or a named hold stops it. Stops on no-progress
+rounds, budgets and `max_rounds`.
 
 ### km-review
 
