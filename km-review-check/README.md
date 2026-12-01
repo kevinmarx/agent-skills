@@ -1,7 +1,7 @@
 # KM Review Check
 
-`km-review-check` identifies actionable GitHub pull-request review feedback
-that is still open. It collects top-level PR comments, review summaries, inline
+`km-review-check` identifies actionable GitHub pull-request and GitLab
+merge-request review feedback that is still open. It collects top-level PR comments, review summaries, inline
 comments, and resolved-thread state, then compares findings with the current PR
 head. It counts unique requested changes, not comments or review events, and
 reports human approvals, per-artifact responses, reviewer acceptance, and
@@ -33,7 +33,13 @@ time.
 /km-review-check 1234
 /km-review-check https://github.com/owner/repository/pull/1234
 /km-review-check https://github.example.com/owner/repository/pull/1234
+/km-review-check https://gitlab.com/group/subgroup/project/-/merge_requests/1234
 ```
+
+GitLab merge requests (GitLab.com or self-managed) use `glab`; see
+**Platform Support** in `SKILL.md` for the endpoint mapping. GitLab has no
+review objects, so top-level notes and discussions are the feedback surfaces
+and approvals or reviewer state supply the workflow verdicts.
 
 Use a PR number for the repository in the current directory, or give a full PR
 URL for any GitHub.com or GitHub Enterprise Server repository available through
@@ -111,7 +117,8 @@ blocking verdict.
 
 ## Requirements
 
-- GitHub CLI (`gh`) installed and authenticated for the target GitHub host.
+- GitHub CLI (`gh`) installed and authenticated for the target GitHub host, or
+  GitLab CLI (`glab`) authenticated for the target GitLab host.
 - Python 3, using only the standard library, for deterministic triage rendering.
 - Permission to read the pull request, its comments, and its files.
 - Permission to push the PR head branch when fixing unaddressed findings.

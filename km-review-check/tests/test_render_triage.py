@@ -43,6 +43,17 @@ class RenderTriageTests(unittest.TestCase):
         self.assertIn("carmen-pfeil` — awaiting acknowledgement", output)
         self.assertIn("ready for follow-up", output)
 
+    def test_platform_selects_reference_prefix(self):
+        self.assertIn("— #12131 ", render_triage.render_report(self.report))
+
+        gitlab = copy.deepcopy(self.report)
+        gitlab["pr"]["platform"] = "gitlab"
+        self.assertIn("— !12131 ", render_triage.render_report(gitlab))
+
+        gitlab["pr"]["platform"] = "bitbucket"
+        with self.assertRaises(ValueError):
+            render_triage.render_report(gitlab)
+
     def test_duplicate_finding_sources_count_as_artifacts_once(self):
         gaps = render_triage.response_gaps(
             render_triage.validate_report(self.report)

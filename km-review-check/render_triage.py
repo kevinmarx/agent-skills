@@ -14,6 +14,7 @@ SEVERITIES = {"blocking", "high", "medium", "low", "non-blocking"}
 RESPONSE_STATES = {"unanswered", "author_dispositioned"}
 ACCEPTANCE_STATES = {"pending", "accepted"}
 THREAD_STATES = {"not_applicable", "unresolved", "resolved", "unknown"}
+PLATFORMS = {"github": "#", "gitlab": "!"}
 HUMAN_ACTION_STATES = {"pending", "satisfied"}
 WORKFLOW_STATES = {
     "awaiting_rereview",
@@ -218,6 +219,8 @@ def validate_report(report: Any) -> dict[str, Any]:
     pr = require_mapping(data.get("pr"), "report.pr")
     if not isinstance(pr.get("number"), int):
         raise ValueError("report.pr.number must be an integer")
+    if "platform" in pr:
+        require_enum(pr["platform"], set(PLATFORMS), "report.pr.platform")
     require_string(pr.get("title"), "report.pr.title")
     require_string(pr.get("branch"), "report.pr.branch")
     require_string(pr.get("head_sha"), "report.pr.head_sha")
@@ -429,7 +432,10 @@ def render_report(report: Any) -> str:
     ]
 
     lines = [
-        f"## Review Findings Triage — #{pr['number']} {pr['title']}",
+        (
+            "## Review Findings Triage — "
+            f"{PLATFORMS[pr.get('platform', 'github')]}{pr['number']} {pr['title']}"
+        ),
         "",
         (
             f"{counts['unaddressed']} need changes; "

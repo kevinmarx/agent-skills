@@ -36,8 +36,8 @@ copied into other repos and customized.
 
 ### km-review-check
 
-Triage GitHub PR feedback across review summaries, top-level comments, inline
-threads, and resolution state. Separates implementation work from human
+Triage GitHub PR and GitLab MR feedback across review summaries, top-level
+comments, inline threads, and resolution state. Separates implementation work from human
 approvals, per-artifact response coverage, reviewer acceptance, and review
 coverage gaps.
 
