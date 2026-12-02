@@ -29,10 +29,16 @@ hosts; Copilot-specific modes are not available in Claude Code.
 
 ## Evals
 
-`evals/<skill>/` holds stdlib-only eval harnesses. They are not skills (no
-`SKILL.md`) and are not installed. `evals/km-drive/` scores `/km-burndown`
-plans; see its README. `km-burndown/validate_plan.py` is the shared plan
+`evals/<skill>/cases/*.json` holds eval cases for each skill, run by
+`/km-dr-eval` (`km-dr-eval/run_evals.py`, stdlib only); see `evals/README.md`.
+When adding or changing a skill, add or update its cases: at least a positive
+trigger, a near-miss negative, and a safety check for anything it must never
+do. `evals/` is not installed. `evals/km-drive/` also has a plan-quality
+harness for real tickets; `km-burndown/validate_plan.py` is the shared plan
 contract checker.
+
+Run harness tests with
+`python3 -I -m unittest discover -s km-dr-eval/tests`.
 
 ## Adding a new skill
 
@@ -41,6 +47,7 @@ contract checker.
 3. Add `README.md` with human-facing documentation, including supported hosts
 4. Add any scripts the skill needs
 5. Update the top-level `README.md` to list the new skill
+6. Add eval cases under `evals/<skill>/cases/`
 
 ## Install
 

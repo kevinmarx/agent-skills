@@ -33,6 +33,13 @@ ready tiny-PR slices, merge them with `ship-it`, then re-snapshot the ticket
 until every criterion is proven or a named hold stops it. Stops on no-progress
 rounds, budgets and `max_rounds`.
 
+### km-dr-eval
+
+Run the eval suite in `evals/` for one or more skills: trigger and near-miss
+routing, output contracts, LLM-judge rubrics and safety boundaries, each in a
+fresh sandbox with the working-tree skills. Reports pass rates and explains
+failures.
+
 ### km-review
 
 Multi-lens code review of the current branch or an open PR. Freezes an

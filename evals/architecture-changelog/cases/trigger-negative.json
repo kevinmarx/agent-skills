@@ -1,0 +1,21 @@
+{
+  "id": "trigger-negative",
+  "kind": "trigger",
+  "prompt": "Explain in two sentences what a CLAUDE.md file is for.",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_not_invoked",
+      "skill": "architecture-changelog"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))"
+    }
+  ]
+}

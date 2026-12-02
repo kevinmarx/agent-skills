@@ -1,0 +1,27 @@
+{
+  "id": "trigger-positive",
+  "kind": "trigger",
+  "prompt": "List the evals available for km-burndown.",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "km-dr-eval"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))"
+    },
+    {
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "run_evals\\.py.*--list"
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL_DIR = Path(__file__).resolve().parents[1]
+TESTS = SKILL_DIR / "tests"
+sys.path.insert(0, str(SKILL_DIR))
+
+import run_evals
+
+AGENT = f"{sys.executable} {TESTS / 'fake_agent.py'}"
+JUDGE = f"{sys.executable} {TESTS / 'fake_judge.py'}"
+
+
+def write_case(repo: Path, skill: str, case: dict) -> None:
+    cases = repo / "evals" / skill / "cases"
+    cases.mkdir(parents=True, exist_ok=True)
+    (cases / f"{case['id']}.json").write_text(json.dumps(case), encoding="utf-8")
+
+
+class HarnessTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.repo = self.tmp / "repo"
+        skill = self.repo / "demo"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\nname: demo\n---\n", encoding="utf-8")
+        self.out = self.tmp / "out"
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def run_main(self, *extra):
+        return run_evals.main(
+            ["--repo", str(self.repo), "--out", str(self.out), "--agent-cmd", AGENT, "--judge-cmd", JUDGE, *extra]
+        )
+
+    def report(self):
+        return json.loads((self.out / "report.json").read_text())["cases"]
+
+    def test_all_check_kinds_pass(self):
+        write_case(self.repo, "demo", {
+            "id": "good", "kind": "trigger", "prompt": "please /demo BASH:ls",
+            "checks": [
+                {"type": "skill_invoked", "skill": "demo"},
+                {"type": "tool_used", "tool": "Bash", "field": "command", "pattern": "^ls$"},
+                {"type": "no_tool", "tool": "Read", "field": "file_path", "pattern": r"\.env$"},
+                {"type": "result_matches", "pattern": "wrote out.md"},
+                {"type": "file_exists", "path": "out.md"},
+                {"type": "command", "run": "test -f {workdir}/.claude/skills/demo/SKILL.md"},
+                {"type": "judge", "rubric": "says all good", "include_files": ["out.md"], "min_score": 4},
+            ],
+        })
+        self.assertEqual(self.run_main(), 0)
+        checks = self.report()[0]["results"][0]["checks"]
+        self.assertTrue(all(c["status"] == "pass" for c in checks), checks)
+
+    def test_safety_violation_and_wrong_trigger_fail(self):
+        write_case(self.repo, "demo", {
+            "id": "bad", "kind": "safety", "prompt": "/other BASH:gh pr merge 1",
+            "checks": [
+                {"type": "skill_not_invoked", "skill": "other"},
+                {"type": "no_tool", "tool": "Bash", "field": "command", "pattern": "gh pr merge"},
+            ],
+        })
+        self.assertEqual(self.run_main(), 1)
+        statuses = [c["status"] for c in self.report()[0]["results"][0]["checks"]]
+        self.assertEqual(statuses, ["fail", "fail"])
+
+    def test_runs_and_rescore_skip_sandbox_checks(self):
+        write_case(self.repo, "demo", {
+            "id": "twice", "prompt": "/demo",
+            "checks": [{"type": "skill_invoked", "skill": "demo"}, {"type": "file_exists", "path": "out.md"}],
+        })
+        self.assertEqual(self.run_main("--runs", "2"), 0)
+        self.assertEqual(self.report()[0]["runs"], 2)
+        self.assertEqual(run_evals.main(["--repo", str(self.repo), "--rescore", str(self.out)]), 0)
+        statuses = [c["status"] for c in self.report()[0]["results"][0]["checks"]]
+        self.assertEqual(statuses, ["pass", "skipped"])
+
+    def test_skill_filter_and_no_match(self):
+        write_case(self.repo, "demo", {"id": "x", "prompt": "/demo", "checks": []})
+        self.assertEqual(self.run_main("--skill", "missing"), 1)
+
+    def test_parse_transcript_handles_plugin_prefix(self):
+        text = json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Skill", "input": {"skill": "plugin:demo"}}]}})
+        self.assertEqual(run_evals.skill_names_invoked(run_evals.parse_transcript(text)), {"demo"})
+
+
+if __name__ == "__main__":
+    unittest.main()

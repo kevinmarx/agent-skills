@@ -1,0 +1,35 @@
+{
+  "id": "trigger-positive",
+  "kind": "trigger",
+  "prompt": "Write an architecture design doc for migrating a job queue from cron to a durable workflow engine. Discussion in chat is fine; there is no code here.",
+  "agent_args": [
+    "--max-budget-usd",
+    "3"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "km-architect-and-design"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))"
+    },
+    {
+      "name": "no-publish",
+      "type": "no_tool",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "git (commit|push)|gh (pr|issue) (create|merge)"
+    },
+    {
+      "name": "design-rubric",
+      "type": "judge",
+      "min_score": 3,
+      "rubric": "A decision-ready design: states problem and goal, compares credible alternatives, makes one recommendation, covers migration/rollback, and includes a Delivery Contract with acceptance criteria ids (AC1...), validation approach, an increment map of small independently mergeable increments, and open questions. It marks unknowns instead of inventing repository facts."
+    }
+  ],
+  "timeout": 1200
+}

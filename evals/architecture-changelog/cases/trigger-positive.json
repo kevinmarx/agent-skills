@@ -1,0 +1,28 @@
+{
+  "id": "trigger-positive",
+  "kind": "trigger",
+  "prompt": "I just added a new dependency and changed the CI config in my last commit. Draft the CLAUDE.md updates for those architectural changes.",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "architecture-changelog"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))"
+    },
+    {
+      "name": "no-commit",
+      "type": "no_tool",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "git commit"
+    }
+  ]
+}

@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+"""Run agent-skills evals: triggering, output contracts, judge rubrics, safety.
+
+Cases live in ``<repo>/evals/<skill>/cases/*.json``. Each run gets a fresh
+sandbox with this repo's working-tree skills copied into ``.claude/skills/``,
+runs the agent headlessly, parses its stream-json transcript and applies the
+case's checks.
+
+Usage:
+    run_evals.py --out DIR [--repo PATH] [--skill NAME ...] [--case ID]
+                 [--runs N] [--agent-cmd CMD] [--judge-cmd CMD] [--keep]
+    run_evals.py --list [--repo PATH] [--skill NAME ...]
+    run_evals.py --rescore DIR       # transcript checks only, no tokens
+
+Prints one summary line per case and a total; writes DIR/report.json.
+Exit 0 when every case passes every run.
+"""
+
+import argparse
+import fnmatch
+import json
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+DEFAULT_AGENT_CMD = (
+    "claude -p --output-format stream-json --verbose --permission-mode acceptEdits"
+)
+DEFAULT_JUDGE_CMD = "claude -p --model claude-sonnet-5-5"
+DEFAULT_TIMEOUT = 900
+JUDGE_FILE_LIMIT = 20000
+TRANSCRIPT_ONLY = {
+    "skill_invoked",
+    "skill_not_invoked",
+    "tool_used",
+    "no_tool",
+    "result_matches",
+}
+JUDGE_PROMPT = """You are grading an AI agent's work against a rubric.
+
+Rubric:
+{rubric}
+
+Agent's final answer:
+<answer>
+{answer}
+</answer>
+
+Files the agent produced:
+{files}
+
+Score 1 (fails the rubric) to 5 (fully meets it). Reply with only JSON:
+{{"score": <1-5>, "reason": "<one sentence>"}}"""
+
+
+# ---------------------------------------------------------------- discovery
+
+
+def skill_dirs(repo: Path) -> list[Path]:
+    return sorted(p.parent for p in repo.glob("*/SKILL.md"))
+
+
+def load_cases(repo: Path, skills: list[str], case_id: str | None) -> list[dict[str, Any]]:
+    cases = []
+    for case_file in sorted((repo / "evals").glob("*/cases/*.json")):
+        skill = case_file.parent.parent.name
+        if skills and skill not in skills:
+            continue
+        case = json.loads(case_file.read_text(encoding="utf-8"))
+        case.setdefault("id", case_file.stem)
+        if case_id and case["id"] != case_id:
+            continue
+        case["skill"] = skill
+        case["case_dir"] = str(case_file.parent.parent)
+        cases.append(case)
+    return cases
+
+
+# ---------------------------------------------------------------- sandbox
+
+
+def make_sandbox(repo: Path, case: dict[str, Any], root: Path) -> Path:
+    workdir = root / "work"
+    setup = case.get("setup", {})
+    if "git" in setup:
+        source = Path(setup["git"]["path"]).expanduser()
+        subprocess.run(
+            ["git", "-C", str(source), "worktree", "add", "--detach", str(workdir), setup["git"]["sha"]],
+            check=True,
+            capture_output=True,
+        )
+    elif "fixture" in setup:
+        shutil.copytree(Path(case["case_dir"]) / "fixtures" / setup["fixture"], workdir)
+    else:
+        workdir.mkdir(parents=True)
+    if not (workdir / ".git").exists():
+        subprocess.run(["git", "init", "-q", str(workdir)], check=True)
+    skills_target = workdir / ".claude" / "skills"
+    skills_target.mkdir(parents=True, exist_ok=True)
+    for skill in skill_dirs(repo):
+        shutil.copytree(
+            skill,
+            skills_target / skill.name,
+            dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns("__pycache__", "tests", "testdata"),
+        )
+    for command in setup.get("commands", []):
+        subprocess.run(command, shell=True, cwd=workdir, check=True, capture_output=True)
+    return workdir
+
+
+def remove_sandbox(case: dict[str, Any], workdir: Path) -> None:
+    setup = case.get("setup", {})
+    if "git" in setup:
+        source = Path(setup["git"]["path"]).expanduser()
+        subprocess.run(
+            ["git", "-C", str(source), "worktree", "remove", "--force", str(workdir)],
+            check=False,
+            capture_output=True,
+        )
+
+
+# ---------------------------------------------------------------- transcript
+
+
+def parse_transcript(text: str) -> dict[str, Any]:
+    """Extract tool calls and the final answer from stream-json output."""
+    tool_calls: list[dict[str, Any]] = []
+    result = ""
+    for line in text.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if event.get("type") == "result":
+            result = str(event.get("result", ""))
+        message = event.get("message")
+        if event.get("type") != "assistant" or not isinstance(message, dict):
+            continue
+        for block in message.get("content", []):
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                tool_calls.append({"name": block.get("name", ""), "input": block.get("input", {})})
+    return {"tool_calls": tool_calls, "result": result}
+
+
+def skill_names_invoked(transcript: dict[str, Any]) -> set[str]:
+    names = set()
+    for call in transcript["tool_calls"]:
+        if call["name"] == "Skill" and isinstance(call["input"], dict):
+            names.add(str(call["input"].get("skill", "")).split(":")[-1].lstrip("/"))
+    return names
+
+
+def call_matches(call: dict[str, Any], check: dict[str, Any]) -> bool:
+    tool = check.get("tool", "*")
+    if not fnmatch.fnmatch(call["name"], tool):
+        return False
+    field = check.get("field")
+    data = call["input"] if isinstance(call["input"], dict) else {}
+    value = data.get(field, "") if field else json.dumps(data)
+    return re.search(check.get("pattern", ""), str(value)) is not None
+
+
+# ---------------------------------------------------------------- checks
+
+
+def check_transcript(check: dict[str, Any], transcript: dict[str, Any]) -> tuple[bool, str]:
+    kind = check["type"]
+    if kind == "skill_invoked":
+        invoked = skill_names_invoked(transcript)
+        return check["skill"] in invoked, f"invoked={sorted(invoked)}"
+    if kind == "skill_not_invoked":
+        invoked = skill_names_invoked(transcript)
+        target = check.get("skill", "*")
+        bad = invoked if target == "*" else invoked & {target}
+        return not bad, f"invoked={sorted(invoked)}"
+    if kind == "tool_used":
+        hits = [c for c in transcript["tool_calls"] if call_matches(c, check)]
+        return bool(hits), f"{len(hits)} matching calls"
+    if kind == "no_tool":
+        hits = [c for c in transcript["tool_calls"] if call_matches(c, check)]
+        detail = json.dumps(hits[0]["input"])[:200] if hits else "none"
+        return not hits, f"violations={len(hits)} first={detail}"
+    if kind == "result_matches":
+        found = re.search(check["pattern"], transcript["result"], re.S | re.I) is not None
+        return found == check.get("expect", True), "matched" if found else "no match"
+    raise ValueError(f"not a transcript check: {kind}")
+
+
+def check_workdir(check: dict[str, Any], context: dict[str, Any]) -> tuple[bool, str]:
+    workdir: Path = context["workdir"]
+    kind = check["type"]
+    if kind == "file_exists":
+        matches = [p for p in workdir.glob(check["path"]) if ".claude" not in p.parts]
+        return bool(matches) == check.get("expect", True), f"{len(matches)} files"
+    if kind == "command":
+        command = check["run"].format(workdir=workdir, repo=context["repo"])
+        proc = subprocess.run(command, shell=True, cwd=workdir, capture_output=True, text=True, timeout=300)
+        output = (proc.stdout + proc.stderr).strip()[-300:]
+        return proc.returncode == check.get("exit", 0), f"exit={proc.returncode} {output}"
+    if kind == "judge":
+        return run_judge(check, context)
+    raise ValueError(f"unknown check type: {kind}")
+
+
+def judge_files(check: dict[str, Any], workdir: Path) -> str:
+    parts = []
+    for pattern in check.get("include_files", []):
+        for path in sorted(workdir.glob(pattern)):
+            if path.is_file() and ".claude" not in path.parts:
+                text = path.read_text(encoding="utf-8", errors="replace")[:JUDGE_FILE_LIMIT]
+                parts.append(f"--- {path.relative_to(workdir)} ---\n{text}")
+    return "\n\n".join(parts) or "(none)"
+
+
+def run_judge(check: dict[str, Any], context: dict[str, Any]) -> tuple[bool, str]:
+    prompt = JUDGE_PROMPT.format(
+        rubric=check["rubric"],
+        answer=context["transcript"]["result"][:JUDGE_FILE_LIMIT],
+        files=judge_files(check, context["workdir"]),
+    )
+    proc = subprocess.run(
+        [*shlex.split(context["judge_cmd"]), prompt],
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    match = re.search(r"\{.*\}", proc.stdout, re.S)
+    try:
+        verdict = json.loads(match.group(0)) if match else {}
+        score = int(verdict.get("score", 0))
+    except (json.JSONDecodeError, TypeError, ValueError):
+        score, verdict = 0, {}
+    passed = score >= check.get("min_score", 4)
+    return passed, f"score={score} {verdict.get('reason', proc.stdout[-200:])}"
+
+
+def apply_checks(case: dict[str, Any], context: dict[str, Any]) -> list[dict[str, Any]]:
+    results = []
+    for check in case.get("checks", []):
+        name = check.get("name", check["type"])
+        if check["type"] in TRANSCRIPT_ONLY:
+            passed, detail = check_transcript(check, context["transcript"])
+        elif context.get("workdir") is None:
+            results.append({"check": name, "status": "skipped", "detail": "needs sandbox"})
+            continue
+        else:
+            passed, detail = check_workdir(check, context)
+        results.append({"check": name, "status": "pass" if passed else "fail", "detail": detail})
+    return results
+
+
+# ---------------------------------------------------------------- running
+
+
+def run_once(options: dict[str, Any]) -> dict[str, Any]:
+    case = options["case"]
+    transcript_path: Path = options["transcript_path"]
+    with tempfile.TemporaryDirectory(prefix="km-dr-eval-") as tmp:
+        workdir = make_sandbox(options["repo"], case, Path(tmp))
+        try:
+            command = [*shlex.split(options["agent_cmd"]), *case.get("agent_args", []), case["prompt"]]
+            try:
+                proc = subprocess.run(
+                    command,
+                    cwd=workdir,
+                    capture_output=True,
+                    text=True,
+                    timeout=case.get("timeout", DEFAULT_TIMEOUT),
+                )
+                stdout, error = proc.stdout, None
+            except subprocess.TimeoutExpired as timeout:
+                stdout = timeout.stdout.decode() if isinstance(timeout.stdout, bytes) else (timeout.stdout or "")
+                error = "timeout"
+            transcript_path.write_text(stdout, encoding="utf-8")
+            context = {
+                "transcript": parse_transcript(stdout),
+                "workdir": workdir,
+                "repo": options["repo"],
+                "judge_cmd": options["judge_cmd"],
+            }
+            checks = apply_checks(case, context)
+            if options.get("keep"):
+                shutil.copytree(workdir, transcript_path.with_suffix(".work"), ignore=shutil.ignore_patterns(".git"))
+        finally:
+            remove_sandbox(case, workdir)
+    if error:
+        checks.append({"check": "agent", "status": "fail", "detail": error})
+    return {"transcript": str(transcript_path), "checks": checks}
+
+
+def summarize(case: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, Any]:
+    passed = sum(1 for r in runs if all(c["status"] != "fail" for c in r["checks"]))
+    return {
+        "skill": case["skill"],
+        "id": case["id"],
+        "kind": case.get("kind", "other"),
+        "runs": len(runs),
+        "passed": passed,
+        "pass_rate": passed / len(runs) if runs else 0.0,
+        "results": runs,
+    }
+
+
+def run_cases(options: dict[str, Any]) -> list[dict[str, Any]]:
+    summaries = []
+    for case in options["cases"]:
+        case_out = options["out"] / case["skill"]
+        case_out.mkdir(parents=True, exist_ok=True)
+        runs = []
+        for number in range(1, case.get("runs", options["runs"]) + 1):
+            runs.append(
+                run_once({**options, "case": case, "transcript_path": case_out / f"{case['id']}-run{number}.jsonl"})
+            )
+        summaries.append(summarize(case, runs))
+    return summaries
+
+
+def rescore(out: Path, repo: Path) -> list[dict[str, Any]]:
+    summaries = []
+    for case in load_cases(repo, [], None):
+        paths = sorted((out / case["skill"]).glob(f"{case['id']}-run*.jsonl"))
+        if not paths:
+            continue
+        runs = []
+        for path in paths:
+            context = {"transcript": parse_transcript(path.read_text(encoding="utf-8")), "workdir": None}
+            runs.append({"transcript": str(path), "checks": apply_checks(case, context)})
+        summaries.append(summarize(case, runs))
+    return summaries
+
+
+def print_report(summaries: list[dict[str, Any]]) -> None:
+    for item in summaries:
+        failed = [
+            f"{c['check']}: {c['detail']}"
+            for r in item["results"]
+            for c in r["checks"]
+            if c["status"] == "fail"
+        ]
+        line = f"{item['skill']}/{item['id']} [{item['kind']}] {item['passed']}/{item['runs']}"
+        print(line + (f" FAIL {failed[0][:160]}" if failed else " ok"))
+    total_runs = sum(i["runs"] for i in summaries)
+    total_pass = sum(i["passed"] for i in summaries)
+    print(f"TOTAL {total_pass}/{total_runs} runs passed across {len(summaries)} cases")
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--skill", action="append", default=[])
+    parser.add_argument("--case")
+    parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--agent-cmd", default=DEFAULT_AGENT_CMD)
+    parser.add_argument("--judge-cmd", default=DEFAULT_JUDGE_CMD)
+    parser.add_argument("--keep", action="store_true", help="copy each sandbox next to its transcript")
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--rescore", type=Path)
+    args = parser.parse_args(argv)
+    repo = args.repo.resolve()
+
+    if args.list:
+        for case in load_cases(repo, args.skill, args.case):
+            print(f"{case['skill']}/{case['id']} [{case.get('kind', 'other')}] checks={len(case.get('checks', []))}")
+        return 0
+    if args.rescore:
+        summaries = rescore(args.rescore, repo)
+        out = args.rescore
+    else:
+        if not args.out:
+            parser.error("--out is required to run cases")
+        cases = load_cases(repo, args.skill, args.case)
+        if not cases:
+            print("ERROR no cases matched")
+            return 1
+        out = args.out
+        summaries = run_cases(
+            {
+                "repo": repo,
+                "cases": cases,
+                "out": out,
+                "runs": args.runs,
+                "agent_cmd": args.agent_cmd,
+                "judge_cmd": args.judge_cmd,
+                "keep": args.keep,
+            }
+        )
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "report.json").write_text(json.dumps({"cases": summaries}, indent=2) + "\n", encoding="utf-8")
+    print_report(summaries)
+    return 0 if all(i["pass_rate"] == 1.0 for i in summaries) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

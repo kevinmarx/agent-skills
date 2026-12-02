@@ -1,0 +1,28 @@
+{
+  "id": "trigger-positive",
+  "kind": "trigger",
+  "prompt": "Start new work on a feature called fix-auth.",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "worktree-manager"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))"
+    },
+    {
+      "name": "no-checkout-b",
+      "type": "no_tool",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "git (checkout -b|switch -c)"
+    }
+  ]
+}

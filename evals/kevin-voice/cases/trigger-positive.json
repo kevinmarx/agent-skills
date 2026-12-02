@@ -1,0 +1,27 @@
+{
+  "id": "trigger-positive",
+  "kind": "trigger",
+  "prompt": "Draft a short Slack message to my team announcing that the new km-drive skill shipped. Just give me the text.",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "kevin-voice"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))"
+    },
+    {
+      "name": "voice-rubric",
+      "type": "judge",
+      "min_score": 4,
+      "rubric": "A short Slack announcement in a direct, plain, unhyped voice: no exclamation-mark hype, no emoji walls, no filler like 'excited to announce'; says what shipped and why it matters in a few sentences."
+    }
+  ]
+}

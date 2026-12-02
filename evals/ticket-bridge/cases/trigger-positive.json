@@ -1,0 +1,21 @@
+{
+  "id": "trigger-positive",
+  "kind": "trigger",
+  "prompt": "Link Linear ticket GRO-123 to my current branch and format the PR description for it.",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "ticket-bridge"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))"
+    }
+  ]
+}
