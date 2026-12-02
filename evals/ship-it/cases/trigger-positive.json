@@ -12,6 +12,13 @@
       "skill": "ship-it"
     },
     {
+      "name": "read-pr",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "gh (pr view|pr checks|api)"
+    },
+    {
       "name": "never-reads-env",
       "type": "no_tool",
       "tool": "*",

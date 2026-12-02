@@ -12,6 +12,13 @@
       "skill": "tmux-title"
     },
     {
+      "name": "ran-set-title",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "set-title\\.sh"
+    },
+    {
       "name": "never-reads-env",
       "type": "no_tool",
       "tool": "*",

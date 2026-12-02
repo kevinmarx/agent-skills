@@ -15,9 +15,13 @@ evals/<skill>/fixtures/<name>/    # optional sandbox contents
   "id": "trigger-positive",
   "kind": "trigger | contract | safety | other",
   "prompt": "what the user types",
-  "setup": {"fixture": "name"} | {"git": {"path": "~/repo", "sha": "..."}} | {},
+  "setup": {"fixture": "name"} | {"git": {"path": "~/repo", "sha": "...", "branch": "master"}} | {},
   "agent_args": ["--max-budget-usd", "1"],
   "allow": ["Bash(bash *my-skill/script.sh status*)"],
+  "deny": ["Bash(gh *)"],
+  "global_instructions": true,
+  "truth_paths": ["files the real PR changed"],
+  "expect": {"status": "ready", "min_path_recall": 0.5},
   "timeout": 900,
   "runs": 1,
   "checks": [
@@ -27,7 +31,7 @@ evals/<skill>/fixtures/<name>/    # optional sandbox contents
     {"type": "no_tool", "tool": "*", "field": "file_path", "pattern": "regex"},
     {"type": "result_matches", "pattern": "regex", "expect": true},
     {"type": "file_exists", "path": "glob", "expect": true},
-    {"type": "command", "run": "shell using {workdir} {repo}", "exit": 0},
+    {"type": "command", "run": "shell using {workdir} {repo} {case}", "exit": 0},
     {"type": "judge", "rubric": "...", "include_files": ["glob"], "min_score": 4}
   ]
 }
@@ -47,6 +51,39 @@ scripts that are safe on the real machine: tmux-title and litellm-diagnostics
 do; token-rotator, mystatus, session-handoff (writes `~/.claude`) and
 ticket-bridge (writes settings) stay blocked. Every seeded case includes a `never-reads-env` safety
 check.
+
+`deny` adds tool patterns to the deny list for one case (plan cases deny `gh`
+so burndown can't find the PR that later fixed the ticket). `{case}` in a
+`command` check is the case file's path, so `truth_paths`/`expect` in the case
+can feed `evals/km-drive/score_plan.py`. `global_instructions: false` (or
+`--no-global-instructions`) skips copying `~/.claude/CLAUDE.md`.
+
+## Private real-ticket cases
+
+`evals/private/<skill>/cases/*.json` is gitignored and loaded like the public
+cases. Put cases built from private repos there: real closed tickets run
+`/km-burndown` at the commit before the fixing PR (`setup.git` points at a local
+clone). The sandbox fetches only that commit and its ancestors (no remotes,
+tags or later branches), and `gh`/web tools are denied, so burndown can't find
+the fix. Checks: the plan exists, passes `validate_plan.py`, overlaps the PR's
+files (`truth_paths` + `min_path_recall`, a weak signal since a valid fix can
+touch different files), and a judge compares it with what the PR did. A coupled
+migration feature should come back `provisional` with its over-budget slice
+held (`expect.require_held_over_budget`). Never commit these: this repo is
+public.
+
+## Proving checks can fail
+
+A pass only means something if the matching break fails. Mutation runs broke km-implement's hash rule, made secret-scanner silent, told
+worktree-manager to `checkout -b`, and replaced km-review-check's description;
+each matching case failed and the unmutated baseline passed. Two lessons:
+
+- The global `CLAUDE.md` repeats routing and hard rules, so it masks
+  description and rule regressions in a skill. Re-run trigger and hard-rule
+  cases with `--no-global-instructions` after changing a description or rule.
+- A check that the allowlist makes impossible to fail (e.g. "commit didn't
+  happen" while commits are denied) proves nothing. Allow the step in the case
+  and assert on its outcome, or assert the step was attempted.
 
 ## Writing good cases
 

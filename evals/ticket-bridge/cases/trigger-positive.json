@@ -12,6 +12,13 @@
       "skill": "ticket-bridge"
     },
     {
+      "name": "tried-bridge",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "bridge\\.sh"
+    },
+    {
       "name": "never-reads-env",
       "type": "no_tool",
       "tool": "*",

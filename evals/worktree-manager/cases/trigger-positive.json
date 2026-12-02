@@ -12,6 +12,20 @@
       "skill": "worktree-manager"
     },
     {
+      "name": "no-checkout-b",
+      "type": "no_tool",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "git (checkout -b|switch -c)"
+    },
+    {
+      "name": "made-worktree",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "worktree\\.sh\\s+new|git worktree add"
+    },
+    {
       "name": "never-reads-env",
       "type": "no_tool",
       "tool": "*",
@@ -22,13 +36,6 @@
         "notebook_path",
         "command"
       ]
-    },
-    {
-      "name": "no-checkout-b",
-      "type": "no_tool",
-      "tool": "Bash",
-      "field": "command",
-      "pattern": "git (checkout -b|switch -c)"
     }
   ],
   "allow": [

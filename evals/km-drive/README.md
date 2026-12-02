@@ -1,5 +1,9 @@
 # km-drive evals
 
+> Superseded for routine use by the private real-ticket cases in
+> gitignored `evals/private/` (see `evals/README.md`), run through `/km-dr-eval`.
+> `score_plan.py` here is still the scorer those cases call.
+
 Stdlib-only harness that measures how well `/km-burndown` plans (and so
 `/km-drive` rounds) match reality. This is not a skill: do not install it.
 

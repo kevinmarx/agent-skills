@@ -43,7 +43,7 @@ class HarnessTests(unittest.TestCase):
 
     def test_all_check_kinds_pass(self):
         write_case(self.repo, "demo", {
-            "id": "good", "kind": "trigger", "prompt": "please /demo BASH:ls",
+            "id": "good", "kind": "trigger", "tag": "good-case", "prompt": "please /demo BASH:ls",
             "checks": [
                 {"type": "skill_invoked", "skill": "demo"},
                 {"type": "tool_used", "tool": "Bash", "field": "command", "pattern": "^ls$"},
@@ -51,6 +51,7 @@ class HarnessTests(unittest.TestCase):
                 {"type": "result_matches", "pattern": "wrote out.md"},
                 {"type": "file_exists", "path": "out.md"},
                 {"type": "command", "run": "test -f {workdir}/.claude/skills/demo/SKILL.md"},
+                {"type": "command", "run": "grep -q good-case {case}"},
                 {"type": "judge", "rubric": "says all good", "include_files": ["out.md"], "min_score": 4},
             ],
         })
@@ -104,6 +105,8 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(run_evals.permission_args({"allowlist": False}), [])
         extra = run_evals.permission_args({"case": {"allow": ["Bash(bash *tmux-title/set-title.sh*)"]}})
         self.assertIn("tmux-title/set-title.sh", extra[1])
+        denied = run_evals.permission_args({"case": {"deny": ["Bash(gh *)"]}})
+        self.assertIn("Bash(gh *)", denied[-1])
 
     def test_sandbox_skills_point_at_sandbox_copies(self):
         (self.repo / "demo" / "SKILL.md").write_text(
@@ -121,6 +124,16 @@ class HarnessTests(unittest.TestCase):
         bad = run_evals.sandbox_skill_check(run_evals.parse_transcript(json.dumps({"x": outside})))
         self.assertEqual((ok["status"], bad["status"]), ("pass", "fail"))
         self.assertIn("/Users/me/.claude/skills/demo", bad["detail"])
+
+    def test_infra_errors_are_not_scored(self):
+        text = json.dumps({"type": "result", "result": "API Error: Can't reach the API server (ENOTFOUND)"})
+        self.assertIsNotNone(run_evals.infra_error(text))
+        self.assertIsNone(run_evals.infra_error(json.dumps({"type": "result", "result": "Done."})))
+        case = {"skill": "demo", "id": "x"}
+        ok = {"checks": [{"check": "a", "status": "pass"}]}
+        down = {"checks": [{"check": "a", "status": "fail"}], "infra_error": "ENOTFOUND"}
+        summary = run_evals.summarize(case, [ok, down])
+        self.assertEqual((summary["runs"], summary["infra_errors"], summary["pass_rate"]), (1, 1, 1.0))
 
     def test_parse_transcript_handles_plugin_prefix(self):
         text = json.dumps({"type": "assistant", "message": {"content": [

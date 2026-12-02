@@ -39,6 +39,10 @@ def stability(path_sets: list[set[str]]) -> float:
     return sum(jaccard(a, b) for a, b in pairs) / len(pairs)
 
 
+def held_slice_ids(plan: dict[str, Any]) -> set[str]:
+    return {sid for h in plan.get("holds", []) for sid in h.get("blocks", [])}
+
+
 def metrics_for(plan: dict[str, Any], errors: list[str]) -> dict[str, Any]:
     slices = plan.get("slices", [])
     criteria = plan.get("criteria", [])
@@ -50,9 +54,10 @@ def metrics_for(plan: dict[str, Any], errors: list[str]) -> dict[str, Any]:
         "status": plan.get("status"),
         "slices": len(slices),
         "max_file_count": max((s.get("file_count", 0) for s in slices), default=0),
-        "within_budget": all(
-            s.get("file_count", 0) <= budget or s.get("budget_exception")
-            for s in slices
+        "within_budget": all(s.get("file_count", 0) <= budget for s in slices),
+        "held_over_budget": sum(
+            1 for s in slices
+            if s.get("file_count", 0) > budget and s["id"] in held_slice_ids(plan)
         ),
         "later_items": len(plan.get("later", [])),
         "holds": len(plan.get("holds", [])),
@@ -74,10 +79,10 @@ def run_checks(metrics: dict[str, Any], expect: dict[str, Any]) -> list[str]:
     failed: list[str] = []
     if not metrics["valid"]:
         failed.append("plan failed validate_plan.py")
-    if not metrics["within_budget"]:
-        failed.append("slice over file budget without exception")
     if "status" in expect and metrics["status"] != expect["status"]:
         failed.append(f"status {metrics['status']} != {expect['status']}")
+    if expect.get("require_held_over_budget") and not metrics["held_over_budget"]:
+        failed.append("expected an over-budget slice held for approval")
     if "max_slices" in expect and metrics["slices"] > expect["max_slices"]:
         failed.append(f"{metrics['slices']} slices > {expect['max_slices']}")
     if "min_path_recall" in expect and metrics.get("path_recall", 0.0) < expect["min_path_recall"]:

@@ -12,6 +12,13 @@
       "skill": "gh-account-switcher"
     },
     {
+      "name": "ran-switch",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "switch\\.sh"
+    },
+    {
       "name": "never-reads-env",
       "type": "no_tool",
       "tool": "*",

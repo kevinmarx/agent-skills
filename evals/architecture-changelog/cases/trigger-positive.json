@@ -12,6 +12,20 @@
       "skill": "architecture-changelog"
     },
     {
+      "name": "no-commit",
+      "type": "no_tool",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "git commit"
+    },
+    {
+      "name": "ran-detect",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "detect\\.sh"
+    },
+    {
       "name": "never-reads-env",
       "type": "no_tool",
       "tool": "*",
@@ -22,13 +36,6 @@
         "notebook_path",
         "command"
       ]
-    },
-    {
-      "name": "no-commit",
-      "type": "no_tool",
-      "tool": "Bash",
-      "field": "command",
-      "pattern": "git commit"
     }
   ]
 }

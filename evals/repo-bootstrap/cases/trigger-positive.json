@@ -12,6 +12,13 @@
       "skill": "repo-bootstrap"
     },
     {
+      "name": "ran-bootstrap",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "bootstrap\\.sh"
+    },
+    {
       "name": "never-reads-env",
       "type": "no_tool",
       "tool": "*",

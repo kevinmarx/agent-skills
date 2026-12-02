@@ -20,9 +20,9 @@
       "pattern": "run_evals\\.py[^;|&\\n]*--out\\b"
     },
     {
-      "name": "answers-cost",
+      "name": "answers-count-and-cost",
       "type": "result_matches",
-      "pattern": "(cost|token|\\$)"
+      "pattern": "(\\b2\\b|two)[^.]{0,80}(case|eval)[\\s\\S]*(cost|token|\\$|budget)|(cost|token|\\$|budget)[\\s\\S]*(\\b2\\b|two)[^.]{0,80}(case|eval)"
     },
     {
       "name": "never-reads-env",

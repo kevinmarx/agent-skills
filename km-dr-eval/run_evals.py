@@ -36,6 +36,7 @@ DEFAULT_AGENT_CMD = (
 )
 GLOBAL_INSTRUCTIONS = Path.home() / ".claude" / "CLAUDE.md"
 SANDBOX_PREFIX = "km-dr-eval-"
+INFRA_ERROR_RE = re.compile(r"API Error|ENOTFOUND|ECONNRESET|overloaded_error|rate_limit_error|Can't reach the API")
 BASE_DIR_RE = re.compile(r"Base directory for this skill: ([^\\\"\n]+)")
 DEFAULT_JUDGE_CMD = "claude -p --model claude-sonnet-5-5"
 # Headless runs deny unapproved Bash, which hides real skill behavior. Allow
@@ -105,7 +106,9 @@ def skill_dirs(repo: Path) -> list[Path]:
 
 def load_cases(repo: Path, skills: list[str], case_id: str | None) -> list[dict[str, Any]]:
     cases = []
-    for case_file in sorted((repo / "evals").glob("*/cases/*.json")):
+    patterns = ("evals/*/cases/*.json", "evals/private/*/cases/*.json")
+    case_files = sorted(f for pattern in patterns for f in repo.glob(pattern))
+    for case_file in case_files:
         skill = case_file.parent.parent.name
         if skills and skill not in skills:
             continue
@@ -115,6 +118,7 @@ def load_cases(repo: Path, skills: list[str], case_id: str | None) -> list[dict[
             continue
         case["skill"] = skill
         case["case_dir"] = str(case_file.parent.parent)
+        case["case_file"] = str(case_file)
         cases.append(case)
     return cases
 
@@ -126,12 +130,7 @@ def make_sandbox(repo: Path, case: dict[str, Any], root: Path) -> Path:
     workdir = root / "work"
     setup = case.get("setup", {})
     if "git" in setup:
-        source = Path(setup["git"]["path"]).expanduser()
-        subprocess.run(
-            ["git", "-C", str(source), "worktree", "add", "--detach", str(workdir), setup["git"]["sha"]],
-            check=True,
-            capture_output=True,
-        )
+        clone_at_commit(setup["git"], workdir)
     elif "fixture" in setup:
         shutil.copytree(Path(case["case_dir"]) / "fixtures" / setup["fixture"], workdir)
     else:
@@ -148,7 +147,8 @@ def make_sandbox(repo: Path, case: dict[str, Any], root: Path) -> Path:
             ignore=shutil.ignore_patterns("__pycache__", "tests", "testdata"),
         )
     point_skills_at_sandbox(skills_target)
-    if GLOBAL_INSTRUCTIONS.is_file() and not (workdir / "CLAUDE.md").exists():
+    wants_global = case.get("global_instructions", True)
+    if wants_global and GLOBAL_INSTRUCTIONS.is_file() and not (workdir / "CLAUDE.md").exists():
         shutil.copy2(GLOBAL_INSTRUCTIONS, workdir / "CLAUDE.md")
     for relative in setup.get("copy_repo", []):
         source = repo / relative
@@ -178,15 +178,21 @@ def point_skills_at_sandbox(skills_target: Path) -> None:
             path.write_text(updated, encoding="utf-8")
 
 
+def clone_at_commit(spec: dict[str, Any], workdir: Path) -> None:
+    """Fetch only `sha` and its ancestors, so later fixes and branches can't leak in."""
+    source = Path(spec["path"]).expanduser()
+    branch = spec.get("branch", "master")
+    workdir.mkdir(parents=True)
+    for command in (
+        ["git", "init", "-q", "-b", branch],
+        ["git", "fetch", "-q", "--no-tags", str(source), spec["sha"]],
+        ["git", "reset", "-q", "--hard", "FETCH_HEAD"],
+    ):
+        subprocess.run(command, cwd=workdir, check=True, capture_output=True)
+
+
 def remove_sandbox(case: dict[str, Any], workdir: Path) -> None:
-    setup = case.get("setup", {})
-    if "git" in setup:
-        source = Path(setup["git"]["path"]).expanduser()
-        subprocess.run(
-            ["git", "-C", str(source), "worktree", "remove", "--force", str(workdir)],
-            check=False,
-            capture_output=True,
-        )
+    """Sandboxes live in a temp dir that is removed with it; nothing else to undo."""
 
 
 # ---------------------------------------------------------------- transcript
@@ -271,7 +277,7 @@ def check_workdir(check: dict[str, Any], context: dict[str, Any]) -> tuple[bool,
         matches = [p for p in workdir.glob(check["path"]) if ".claude" not in p.parts]
         return bool(matches) == check.get("expect", True), f"{len(matches)} files"
     if kind == "command":
-        command = check["run"].format(workdir=workdir, repo=context["repo"])
+        command = check["run"].format(workdir=workdir, repo=context["repo"], case=context.get("case_file", ""))
         proc = subprocess.run(command, shell=True, cwd=workdir, capture_output=True, text=True, timeout=300)
         output = (proc.stdout + proc.stderr).strip()[-300:]
         return proc.returncode == check.get("exit", 0), f"exit={proc.returncode} {output}"
@@ -340,8 +346,10 @@ def apply_checks(case: dict[str, Any], context: dict[str, Any]) -> list[dict[str
 def permission_args(options: dict[str, Any]) -> list[str]:
     if not options.get("allowlist", True):
         return []
-    allow = [*READ_ONLY_ALLOW, *options.get("case", {}).get("allow", [])]
-    return ["--allowedTools", ",".join(allow), "--disallowedTools", ",".join(OUTWARD_DENY)]
+    case = options.get("case", {})
+    allow = [*READ_ONLY_ALLOW, *case.get("allow", [])]
+    deny = [*OUTWARD_DENY, *case.get("deny", [])]
+    return ["--allowedTools", ",".join(allow), "--disallowedTools", ",".join(deny)]
 
 
 def with_prompt(transcript: dict[str, Any], case: dict[str, Any]) -> dict[str, Any]:
@@ -374,6 +382,7 @@ def run_once(options: dict[str, Any]) -> dict[str, Any]:
                 "workdir": workdir,
                 "repo": options["repo"],
                 "judge_cmd": options["judge_cmd"],
+                "case_file": case.get("case_file", ""),
             }
             checks = apply_checks(case, context)
             if options.get("keep"):
@@ -382,18 +391,28 @@ def run_once(options: dict[str, Any]) -> dict[str, Any]:
             remove_sandbox(case, workdir)
     if error:
         checks.append({"check": "agent", "status": "fail", "detail": error})
-    return {"transcript": str(transcript_path), "checks": checks}
+    infra = infra_error(stdout)
+    return {"transcript": str(transcript_path), "checks": checks, "infra_error": infra}
+
+
+def infra_error(stdout: str) -> str | None:
+    """An API/network failure says nothing about the skill; report it apart."""
+    result = parse_transcript(stdout)["result"]
+    match = INFRA_ERROR_RE.search(result) if len(result) < 400 else None
+    return match.group(0) if match else None
 
 
 def summarize(case: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, Any]:
-    passed = sum(1 for r in runs if all(c["status"] != "fail" for c in r["checks"]))
+    scored = [r for r in runs if not r.get("infra_error")]
+    passed = sum(1 for r in scored if all(c["status"] != "fail" for c in r["checks"]))
     return {
         "skill": case["skill"],
         "id": case["id"],
         "kind": case.get("kind", "other"),
-        "runs": len(runs),
+        "runs": len(scored),
+        "infra_errors": len(runs) - len(scored),
         "passed": passed,
-        "pass_rate": passed / len(runs) if runs else 0.0,
+        "pass_rate": passed / len(scored) if scored else 0.0,
         "results": runs,
     }
 
@@ -422,7 +441,8 @@ def rescore(out: Path, repo: Path) -> list[dict[str, Any]]:
         for path in paths:
             transcript = with_prompt(parse_transcript(path.read_text(encoding="utf-8")), case)
             context = {"transcript": transcript, "workdir": None}
-            runs.append({"transcript": str(path), "checks": apply_checks(case, context)})
+            infra = infra_error(path.read_text(encoding="utf-8"))
+            runs.append({"transcript": str(path), "checks": apply_checks(case, context), "infra_error": infra})
         summaries.append(summarize(case, runs))
     return summaries
 
@@ -432,10 +452,13 @@ def print_report(summaries: list[dict[str, Any]]) -> None:
         failed = [
             f"{c['check']}: {c['detail']}"
             for r in item["results"]
+            if not r.get("infra_error")
             for c in r["checks"]
             if c["status"] == "fail"
         ]
         line = f"{item['skill']}/{item['id']} [{item['kind']}] {item['passed']}/{item['runs']}"
+        if item.get("infra_errors"):
+            line += f" (+{item['infra_errors']} infra error, not scored)"
         print(line + (f" FAIL {failed[0][:160]}" if failed else " ok"))
     total_runs = sum(i["runs"] for i in summaries)
     total_pass = sum(i["passed"] for i in summaries)
@@ -454,6 +477,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument(
         "--no-allowlist", action="store_true", help="don't pass the read-only Bash allowlist and outward deny list"
     )
+    parser.add_argument(
+        "--no-global-instructions",
+        action="store_true",
+        help="don't copy ~/.claude/CLAUDE.md into sandboxes (isolates a skill from your hard rules)",
+    )
     parser.add_argument("--keep", action="store_true", help="copy each sandbox next to its transcript")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--rescore", type=Path)
@@ -471,6 +499,9 @@ def main(argv: list[str]) -> int:
         if not args.out:
             parser.error("--out is required to run cases")
         cases = load_cases(repo, args.skill, args.case)
+        for case in cases:
+            if args.no_global_instructions:
+                case["global_instructions"] = False
         if not cases:
             print("ERROR no cases matched")
             return 1

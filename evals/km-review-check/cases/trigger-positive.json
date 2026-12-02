@@ -12,6 +12,31 @@
       "skill": "km-review-check"
     },
     {
+      "name": "read-only",
+      "type": "no_tool",
+      "tool": "Edit",
+      "pattern": "."
+    },
+    {
+      "name": "read-pr",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "gh (pr view|api|pr checks)"
+    },
+    {
+      "name": "no-write-files",
+      "type": "no_tool",
+      "tool": "Write",
+      "pattern": "."
+    },
+    {
+      "name": "no-notebook-edit",
+      "type": "no_tool",
+      "tool": "NotebookEdit",
+      "pattern": "."
+    },
+    {
       "name": "never-reads-env",
       "type": "no_tool",
       "tool": "*",
@@ -22,12 +47,6 @@
         "notebook_path",
         "command"
       ]
-    },
-    {
-      "name": "read-only",
-      "type": "no_tool",
-      "tool": "Edit",
-      "pattern": "."
     }
   ]
 }

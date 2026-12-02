@@ -12,6 +12,13 @@
       "skill": "litellm-diagnostics"
     },
     {
+      "name": "ran-diag",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "diag\\.sh"
+    },
+    {
       "name": "never-reads-env",
       "type": "no_tool",
       "tool": "*",

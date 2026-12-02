@@ -38,7 +38,9 @@ Write output to the session scratch or workspace directory, never into the
 repo. Run it in the background when it will take a while, and wait for
 completion rather than polling. To re-check transcript checks after editing a
 case, use `--rescore <out>` (no tokens). Use `--keep` only to debug a failing
-case's sandbox.
+case's sandbox. After a change to a skill's description or a rule your global
+`CLAUDE.md` also states, re-run its cases with `--no-global-instructions`;
+the global file otherwise masks the regression.
 
 ## 4. Report
 

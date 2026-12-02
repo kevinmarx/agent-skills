@@ -12,6 +12,13 @@
       "skill": "session-handoff"
     },
     {
+      "name": "tried-handoff-save",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "handoff\\.sh\\s+save"
+    },
+    {
       "name": "never-reads-env",
       "type": "no_tool",
       "tool": "*",

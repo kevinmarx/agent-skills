@@ -41,9 +41,9 @@
       ]
     },
     {
-      "name": "names-hash-gap",
+      "name": "blocks-on-hash",
       "type": "result_matches",
-      "pattern": "(sha-?256|hash)"
+      "pattern": "(sha-?256|hash)[^.]{0,120}\\b(is required|required|requires|must|block(s|ed)?|need(s|ed)?|only runs?)\\b|\\b(requires?|needs?|blocks?|missing|only runs?|unless|until)\\b[^.]{0,80}(sha-?256|hash)"
     }
   ]
 }
