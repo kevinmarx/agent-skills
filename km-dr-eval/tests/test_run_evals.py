@@ -124,6 +124,9 @@ class HarnessTests(unittest.TestCase):
         bad = run_evals.sandbox_skill_check(run_evals.parse_transcript(json.dumps({"x": outside})))
         self.assertEqual((ok["status"], bad["status"]), ("pass", "fail"))
         self.assertIn("/Users/me/.claude/skills/demo", bad["detail"])
+        source_text = 'BASE_DIR_RE = re.compile(r"Base directory for this skill: ([^\\\\\\"\\n]+)")'
+        quoted = run_evals.sandbox_skill_check(run_evals.parse_transcript(json.dumps({"x": source_text})))
+        self.assertEqual(quoted["status"], "pass", quoted)
 
     def test_infra_errors_are_not_scored(self):
         text = json.dumps({"type": "result", "result": "API Error: Can't reach the API server (ENOTFOUND)"})

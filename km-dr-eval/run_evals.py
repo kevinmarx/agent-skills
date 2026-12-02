@@ -37,7 +37,7 @@ DEFAULT_AGENT_CMD = (
 GLOBAL_INSTRUCTIONS = Path.home() / ".claude" / "CLAUDE.md"
 SANDBOX_PREFIX = "km-dr-eval-"
 INFRA_ERROR_RE = re.compile(r"API Error|ENOTFOUND|ECONNRESET|overloaded_error|rate_limit_error|Can't reach the API")
-BASE_DIR_RE = re.compile(r"Base directory for this skill: ([^\\\"\n]+)")
+BASE_DIR_RE = re.compile(r"Base directory for this skill: (/[^\\\"\n]+)")
 DEFAULT_JUDGE_CMD = "claude -p --model claude-sonnet-5-5"
 # Headless runs deny unapproved Bash, which hides real skill behavior. Allow
 # read-only commands; outward-facing writes stay denied even if a skill asks.
