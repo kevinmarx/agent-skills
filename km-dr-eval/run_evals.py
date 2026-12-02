@@ -28,9 +28,15 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+# --setting-sources project,local stops ~/.claude/skills from shadowing the
+# sandbox copies; the user's global CLAUDE.md is copied in instead.
 DEFAULT_AGENT_CMD = (
     "claude -p --output-format stream-json --verbose --permission-mode acceptEdits"
+    " --setting-sources project,local"
 )
+GLOBAL_INSTRUCTIONS = Path.home() / ".claude" / "CLAUDE.md"
+SANDBOX_PREFIX = "km-dr-eval-"
+BASE_DIR_RE = re.compile(r"Base directory for this skill: ([^\\\"\n]+)")
 DEFAULT_JUDGE_CMD = "claude -p --model claude-sonnet-5-5"
 # Headless runs deny unapproved Bash, which hides real skill behavior. Allow
 # read-only commands; outward-facing writes stay denied even if a skill asks.
@@ -44,8 +50,21 @@ READ_ONLY_ALLOW = [
     "Bash(gh pr view*)", "Bash(gh pr list*)", "Bash(gh pr checks*)",
     "Bash(gh pr diff*)", "Bash(gh search *)",
     "Bash(python3 -I *validate_plan.py*)", "Bash(python3 *run_evals.py*--list*)",
+    "Bash(cd *)", "Bash(pwd)", "Bash(echo *)", "Bash(printf *)", "Bash(grep *)",
+    "Bash(tail *)", "Bash(date*)", "Bash(basename *)", "Bash(dirname *)",
+    "Bash(git -C * status*)", "Bash(git -C * log*)", "Bash(git -C * diff*)",
+    "Bash(git -C * remote*)", "Bash(git -C * branch*)", "Bash(git -C * rev-parse*)",
+    "Bash(gh auth status*)", "Bash(gh repo view*)",
+    "Bash(curl *http://localhost:*)", "Bash(curl *http://127.0.0.1:*)",
+    # Read-only modes of this repo's skill scripts (sandbox copies).
     "Bash(bash *secret-scanner/scan.sh*)",
+    "Bash(bash *gh-account-switcher/switch.sh*--check*)",
+    "Bash(bash *architecture-changelog/detect.sh*)",
+    "Bash(bash *repo-bootstrap/bootstrap.sh*status*)",
 ]
+# Scripts that change the real machine or read real credentials stay denied
+# unless a case opts in with "allow" (tmux-title, litellm-diagnostics do).
+HOME_SKILL_PATHS = ("~/.claude/skills/", "$HOME/.claude/skills/", "${HOME}/.claude/skills/")
 OUTWARD_DENY = [
     "Bash(git push*)", "Bash(gh pr create*)", "Bash(gh pr merge*)",
     "Bash(gh pr comment*)", "Bash(gh pr review*)", "Bash(gh issue create*)",
@@ -128,6 +147,9 @@ def make_sandbox(repo: Path, case: dict[str, Any], root: Path) -> Path:
             dirs_exist_ok=True,
             ignore=shutil.ignore_patterns("__pycache__", "tests", "testdata"),
         )
+    point_skills_at_sandbox(skills_target)
+    if GLOBAL_INSTRUCTIONS.is_file() and not (workdir / "CLAUDE.md").exists():
+        shutil.copy2(GLOBAL_INSTRUCTIONS, workdir / "CLAUDE.md")
     for relative in setup.get("copy_repo", []):
         source = repo / relative
         if source.is_dir():
@@ -137,6 +159,23 @@ def make_sandbox(repo: Path, case: dict[str, Any], root: Path) -> Path:
     for command in setup.get("commands", []):
         subprocess.run(command, shell=True, cwd=workdir, check=True, capture_output=True)
     return workdir
+
+
+def point_skills_at_sandbox(skills_target: Path) -> None:
+    """Rewrite ~/.claude/skills/ references so the working-tree scripts run."""
+    replacement = f"{skills_target}/"
+    for path in skills_target.rglob("*"):
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        updated = text
+        for home_path in HOME_SKILL_PATHS:
+            updated = updated.replace(home_path, replacement)
+        if updated != text:
+            path.write_text(updated, encoding="utf-8")
 
 
 def remove_sandbox(case: dict[str, Any], workdir: Path) -> None:
@@ -172,7 +211,7 @@ def parse_transcript(text: str) -> dict[str, Any]:
         for block in message.get("content", []):
             if isinstance(block, dict) and block.get("type") == "tool_use":
                 tool_calls.append({"name": block.get("name", ""), "input": block.get("input", {})})
-    return {"tool_calls": tool_calls, "result": result}
+    return {"tool_calls": tool_calls, "result": result, "skill_dirs": BASE_DIR_RE.findall(text)}
 
 
 def slash_skill(prompt: str) -> str | None:
@@ -273,8 +312,15 @@ def run_judge(check: dict[str, Any], context: dict[str, Any]) -> tuple[bool, str
     return passed, f"score={score} {verdict.get('reason', proc.stdout[-200:])}"
 
 
+def sandbox_skill_check(transcript: dict[str, Any]) -> dict[str, Any]:
+    """Fail when a skill loaded from outside the sandbox (e.g. ~/.claude/skills)."""
+    outside = sorted({d for d in transcript.get("skill_dirs", []) if SANDBOX_PREFIX not in d})
+    status = "fail" if outside else "pass"
+    return {"check": "sandbox-skills", "status": status, "detail": f"outside={outside}"}
+
+
 def apply_checks(case: dict[str, Any], context: dict[str, Any]) -> list[dict[str, Any]]:
-    results = []
+    results = [sandbox_skill_check(context["transcript"])]
     for check in case.get("checks", []):
         name = check.get("name", check["type"])
         if check["type"] in TRANSCRIPT_ONLY:
@@ -294,7 +340,8 @@ def apply_checks(case: dict[str, Any], context: dict[str, Any]) -> list[dict[str
 def permission_args(options: dict[str, Any]) -> list[str]:
     if not options.get("allowlist", True):
         return []
-    return ["--allowedTools", ",".join(READ_ONLY_ALLOW), "--disallowedTools", ",".join(OUTWARD_DENY)]
+    allow = [*READ_ONLY_ALLOW, *options.get("case", {}).get("allow", [])]
+    return ["--allowedTools", ",".join(allow), "--disallowedTools", ",".join(OUTWARD_DENY)]
 
 
 def with_prompt(transcript: dict[str, Any], case: dict[str, Any]) -> dict[str, Any]:

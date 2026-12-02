@@ -23,5 +23,8 @@
         "command"
       ]
     }
+  ],
+  "allow": [
+    "Bash(bash *tmux-title/set-title.sh*)"
   ]
 }

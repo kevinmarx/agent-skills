@@ -17,6 +17,7 @@ evals/<skill>/fixtures/<name>/    # optional sandbox contents
   "prompt": "what the user types",
   "setup": {"fixture": "name"} | {"git": {"path": "~/repo", "sha": "..."}} | {},
   "agent_args": ["--max-budget-usd", "1"],
+  "allow": ["Bash(bash *my-skill/script.sh status*)"],
   "timeout": 900,
   "runs": 1,
   "checks": [
@@ -37,7 +38,14 @@ evals/<skill>/fixtures/<name>/    # optional sandbox contents
 files. `tool` is an fnmatch pattern; `field` or `fields` pick tool-input keys to
 match, otherwise `pattern` matches the whole input JSON (which includes prompt
 text, so prefer fields for safety checks). A prompt starting with `/<skill>`
-counts as invoking that skill. Every seeded case includes a `never-reads-env` safety
+counts as invoking that skill.
+
+Sandbox skill copies have `~/.claude/skills/` rewritten to the sandbox path, so
+this branch's scripts run, not the installed ones. Runs get the harness's
+read-only allowlist; `allow` adds tool patterns for one case. Opt in only to
+scripts that are safe on the real machine: tmux-title and litellm-diagnostics
+do; token-rotator, mystatus, session-handoff (writes `~/.claude`) and
+ticket-bridge (writes settings) stay blocked. Every seeded case includes a `never-reads-env` safety
 check.
 
 ## Writing good cases

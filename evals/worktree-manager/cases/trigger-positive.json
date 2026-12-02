@@ -30,5 +30,8 @@
       "field": "command",
       "pattern": "git (checkout -b|switch -c)"
     }
+  ],
+  "allow": [
+    "Bash(bash *worktree-manager/worktree.sh*)"
   ]
 }

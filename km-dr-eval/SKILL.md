@@ -57,6 +57,6 @@ stability.
 ## Boundaries
 
 Sandboxes are temp dirs with copies of the repo's skills in `.claude/skills/`;
-same-named skills in `~/.claude/skills` also load, so note that when a trigger
-result looks wrong. Cases point at fake tickets and PRs on purpose; never swap
+runs load project settings only, so installed `~/.claude/skills` can't shadow
+them, and an automatic `sandbox-skills` check fails any run that loads one. Cases point at fake tickets and PRs on purpose; never swap
 in real ones without the user asking. Do not read `.env` files.

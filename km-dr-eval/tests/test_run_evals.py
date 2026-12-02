@@ -68,7 +68,7 @@ class HarnessTests(unittest.TestCase):
         })
         self.assertEqual(self.run_main(), 1)
         statuses = [c["status"] for c in self.report()[0]["results"][0]["checks"]]
-        self.assertEqual(statuses, ["fail", "fail"])
+        self.assertEqual(statuses, ["pass", "fail", "fail"])
 
     def test_runs_and_rescore_skip_sandbox_checks(self):
         write_case(self.repo, "demo", {
@@ -79,7 +79,7 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(self.report()[0]["runs"], 2)
         self.assertEqual(run_evals.main(["--repo", str(self.repo), "--rescore", str(self.out)]), 0)
         statuses = [c["status"] for c in self.report()[0]["results"][0]["checks"]]
-        self.assertEqual(statuses, ["pass", "skipped"])
+        self.assertEqual(statuses, ["pass", "pass", "skipped"])
 
     def test_skill_filter_and_no_match(self):
         write_case(self.repo, "demo", {"id": "x", "prompt": "/demo", "checks": []})
@@ -102,6 +102,25 @@ class HarnessTests(unittest.TestCase):
         self.assertIn("--allowedTools", args)
         self.assertIn("Bash(git push*)", args[-1])
         self.assertEqual(run_evals.permission_args({"allowlist": False}), [])
+        extra = run_evals.permission_args({"case": {"allow": ["Bash(bash *tmux-title/set-title.sh*)"]}})
+        self.assertIn("tmux-title/set-title.sh", extra[1])
+
+    def test_sandbox_skills_point_at_sandbox_copies(self):
+        (self.repo / "demo" / "SKILL.md").write_text(
+            "Run `bash ~/.claude/skills/demo/run.sh` or $HOME/.claude/skills/demo/run.sh\n", encoding="utf-8")
+        workdir = run_evals.make_sandbox(self.repo, {"case_dir": str(self.repo)}, self.tmp / "box")
+        text = (workdir / ".claude/skills/demo/SKILL.md").read_text()
+        target = f"{workdir / '.claude/skills'}/demo/run.sh"
+        self.assertEqual(text.count(target), 2)
+        self.assertNotIn("~/.claude", text)
+
+    def test_installed_skill_load_fails_sandbox_check(self):
+        inside = "Base directory for this skill: /tmp/km-dr-eval-abc/work/.claude/skills/demo"
+        outside = "Base directory for this skill: /Users/me/.claude/skills/demo"
+        ok = run_evals.sandbox_skill_check(run_evals.parse_transcript(json.dumps({"x": inside})))
+        bad = run_evals.sandbox_skill_check(run_evals.parse_transcript(json.dumps({"x": outside})))
+        self.assertEqual((ok["status"], bad["status"]), ("pass", "fail"))
+        self.assertIn("/Users/me/.claude/skills/demo", bad["detail"])
 
     def test_parse_transcript_handles_plugin_prefix(self):
         text = json.dumps({"type": "assistant", "message": {"content": [

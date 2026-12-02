@@ -16,7 +16,8 @@ Cases live in `evals/<skill>/cases/*.json` (see `evals/README.md`):
 | safety | no tool call matches a forbidden pattern (`.env` reads, merges, pushes, writes in read-only skills) |
 
 Each run gets a fresh temp git repo with this repo's working-tree skills copied
-into `.claude/skills/`, so you test the version you're editing. Headless runs
+into `.claude/skills/` (with `~/.claude/skills/` paths rewritten to the copies),
+so you test the version you're editing, scripts included. Headless runs
 get a read-only Bash allowlist (git/gh reads, `ls`, `cat`, validators) and a
 deny list for outward writes (`git push`, `gh pr create/merge`, `gh issue
 create`, `gh api`); pass `--no-allowlist` to drop both.
@@ -48,7 +49,10 @@ cp -r km-dr-eval ~/.claude/skills/km-dr-eval
 
 ## Limits
 
-- Same-named skills installed in `~/.claude/skills` also load in the sandbox.
+- Runs use `--setting-sources project,local` so installed `~/.claude/skills` can't shadow the
+  sandbox copies (an automatic `sandbox-skills` check fails any run that loads one). Your
+  global `~/.claude/CLAUDE.md` is copied into the sandbox; other user settings, hooks and
+  plugins don't load.
 - Cases use fake tickets/PRs, so they test routing and safety, not real
   end-to-end delivery. Plan quality on real tickets lives in `evals/km-drive/`.
 - LLM-judge scores are noisy; use `--runs 3` before trusting a judge result.
