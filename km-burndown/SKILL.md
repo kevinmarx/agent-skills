@@ -163,7 +163,7 @@ block is what implementers execute, so keep them consistent:
     "budget_exception": null
   }],
   "later": [{"id": "L1", "summary": "...", "needs": ["S1"]}],
-  "holds": [{"id": "H1", "owner": "<named person>", "text": "...", "blocks": ["S2"]}],
+  "holds": [{"id": "H1", "owner": "<named person>", "text": "...", "blocks": ["S2 or L1"]}],
   "in_flight": [{"pr": "<url>", "owns": ["C3"], "owner": "<author>"}]
 }
 ```
@@ -172,7 +172,9 @@ Rules the validator enforces: every non-proven criterion has exactly one
 owner (a slice or an in-flight PR); no cross-slice `depends_on`; no path
 planned by two slices (coalesce them); `file_count` over budget needs an
 approved `budget_exception` (`approved_by` and `source`) or a hold blocking
-the slice; `ready` forbids holds on slices (use `provisional`);
+the slice; a hold may block a slice or a `later` item (a decision that gates only
+follow-up work blocks its `later` item); `ready` forbids holds on slices (use
+`provisional`), not on `later` items;
 all-proven means `complete` with no slices. `brief` must let a worker
 start without reading this plan; each slice needs exact `validation`
 commands (source-backed, never invented: if none exist, make writing the

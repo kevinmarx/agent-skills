@@ -91,6 +91,15 @@ class ValidatePlanTests(unittest.TestCase):
         plan["later"][0]["needs"] = ["S9"]
         self.assertTrue(any("unknown slice" in e for e in self.errors(plan)))
 
+    def test_hold_on_later_item_keeps_plan_ready(self):
+        plan = copy.deepcopy(self.plan)
+        plan["later"] = [{"id": "L1", "summary": "wire sharing", "needs": ["S1"]}]
+        plan["holds"] = [{"id": "H1", "owner": "pm", "text": "decide sharing", "blocks": ["L1"]}]
+        errors, ready, held = validate_plan.validate(plan)
+        self.assertEqual((errors, ready, held), ([], ["S1"], []))
+        plan["holds"][0]["blocks"] = ["L9"]
+        self.assertTrue(any("unknown slice or later" in e for e in self.errors(plan)))
+
     def test_complete_requires_all_proven_and_no_slices(self):
         plan = copy.deepcopy(self.plan)
         plan["status"] = "complete"

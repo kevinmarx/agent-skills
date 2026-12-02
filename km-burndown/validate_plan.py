@@ -99,7 +99,14 @@ def check_criteria(plan: dict[str, Any], errors: list[str]) -> dict[str, str]:
     return states
 
 
+def later_ids(plan: dict[str, Any]) -> set[str]:
+    later = plan.get("later", [])
+    return {i["id"] for i in later if isinstance(i, dict) and i.get("id")} if isinstance(later, list) else set()
+
+
 def check_holds(plan: dict[str, Any], slice_ids: set[str], errors: list[str]) -> dict[str, set[str]]:
+    """Holds may block slices or later items; only slice blocks affect `ready`."""
+    targets = slice_ids | later_ids(plan)
     blocked_by: dict[str, set[str]] = {}
     holds = plan.get("holds", [])
     if not isinstance(holds, list):
@@ -117,11 +124,11 @@ def check_holds(plan: dict[str, Any], slice_ids: set[str], errors: list[str]) ->
             errors.append(f"{hid}: owner and text are required")
         blocks = hold.get("blocks")
         if not string_list(blocks) or not blocks:
-            errors.append(f"{hid}: blocks must list slice ids")
+            errors.append(f"{hid}: blocks must list slice or later ids")
             continue
         for sid in blocks:
-            if sid not in slice_ids:
-                errors.append(f"{hid}: blocks unknown slice {sid}")
+            if sid not in targets:
+                errors.append(f"{hid}: blocks unknown slice or later item {sid}")
             blocked_by.setdefault(sid, set()).add(hid)
     return blocked_by
 
