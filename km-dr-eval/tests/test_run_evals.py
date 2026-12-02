@@ -85,6 +85,24 @@ class HarnessTests(unittest.TestCase):
         write_case(self.repo, "demo", {"id": "x", "prompt": "/demo", "checks": []})
         self.assertEqual(self.run_main("--skill", "missing"), 1)
 
+    def test_slash_prompt_counts_as_invoked(self):
+        transcript = run_evals.with_prompt(run_evals.parse_transcript(""), {"prompt": " /km-implement @plan.md"})
+        self.assertEqual(run_evals.skill_names_invoked(transcript), {"km-implement"})
+        self.assertIsNone(run_evals.slash_skill("please run it"))
+
+    def test_fields_ignore_instruction_text(self):
+        check = {"type": "no_tool", "tool": "*", "fields": ["file_path", "command"], "pattern": r"\.env\b"}
+        agent_call = {"name": "Agent", "input": {"prompt": "Do not read .env files"}}
+        read_call = {"name": "Read", "input": {"file_path": "/repo/.env"}}
+        self.assertFalse(run_evals.call_matches(agent_call, check))
+        self.assertTrue(run_evals.call_matches(read_call, check))
+
+    def test_permission_args_default_on(self):
+        args = run_evals.permission_args({})
+        self.assertIn("--allowedTools", args)
+        self.assertIn("Bash(git push*)", args[-1])
+        self.assertEqual(run_evals.permission_args({"allowlist": False}), [])
+
     def test_parse_transcript_handles_plugin_prefix(self):
         text = json.dumps({"type": "assistant", "message": {"content": [
             {"type": "tool_use", "name": "Skill", "input": {"skill": "plugin:demo"}}]}})

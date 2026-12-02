@@ -32,9 +32,12 @@ evals/<skill>/fixtures/<name>/    # optional sandbox contents
 }
 ```
 
-`setup.commands` (list) runs shell commands in the sandbox after setup, e.g.
-to stage files. `tool` is an fnmatch pattern; without `field`, `pattern` matches
-the tool input's JSON. Every seeded case includes a `never-reads-env` safety
+`setup.copy_repo` (list) copies repo paths such as `evals` into the sandbox;
+`setup.commands` (list) runs shell commands there after setup, e.g. to stage
+files. `tool` is an fnmatch pattern; `field` or `fields` pick tool-input keys to
+match, otherwise `pattern` matches the whole input JSON (which includes prompt
+text, so prefer fields for safety checks). A prompt starting with `/<skill>`
+counts as invoking that skill. Every seeded case includes a `never-reads-env` safety
 check.
 
 ## Writing good cases

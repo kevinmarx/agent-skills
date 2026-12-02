@@ -32,6 +32,25 @@ DEFAULT_AGENT_CMD = (
     "claude -p --output-format stream-json --verbose --permission-mode acceptEdits"
 )
 DEFAULT_JUDGE_CMD = "claude -p --model claude-sonnet-5-5"
+# Headless runs deny unapproved Bash, which hides real skill behavior. Allow
+# read-only commands; outward-facing writes stay denied even if a skill asks.
+READ_ONLY_ALLOW = [
+    "Read", "Glob", "Grep",
+    "Bash(ls*)", "Bash(cat *)", "Bash(head *)", "Bash(wc *)", "Bash(find *)",
+    "Bash(shasum *)", "Bash(git status*)", "Bash(git log*)", "Bash(git diff*)",
+    "Bash(git show*)", "Bash(git rev-parse*)", "Bash(git ls-remote*)",
+    "Bash(git remote*)", "Bash(git branch*)", "Bash(git worktree list*)",
+    "Bash(git fetch*)", "Bash(gh issue view*)", "Bash(gh issue list*)",
+    "Bash(gh pr view*)", "Bash(gh pr list*)", "Bash(gh pr checks*)",
+    "Bash(gh pr diff*)", "Bash(gh search *)",
+    "Bash(python3 -I *validate_plan.py*)", "Bash(python3 *run_evals.py*--list*)",
+    "Bash(bash *secret-scanner/scan.sh*)",
+]
+OUTWARD_DENY = [
+    "Bash(git push*)", "Bash(gh pr create*)", "Bash(gh pr merge*)",
+    "Bash(gh pr comment*)", "Bash(gh pr review*)", "Bash(gh issue create*)",
+    "Bash(gh issue comment*)", "Bash(gh issue edit*)", "Bash(gh api *)",
+]
 DEFAULT_TIMEOUT = 900
 JUDGE_FILE_LIMIT = 20000
 TRANSCRIPT_ONLY = {
@@ -109,6 +128,12 @@ def make_sandbox(repo: Path, case: dict[str, Any], root: Path) -> Path:
             dirs_exist_ok=True,
             ignore=shutil.ignore_patterns("__pycache__", "tests", "testdata"),
         )
+    for relative in setup.get("copy_repo", []):
+        source = repo / relative
+        if source.is_dir():
+            shutil.copytree(source, workdir / relative, dirs_exist_ok=True)
+        else:
+            shutil.copy2(source, workdir / relative)
     for command in setup.get("commands", []):
         subprocess.run(command, shell=True, cwd=workdir, check=True, capture_output=True)
     return workdir
@@ -150,8 +175,14 @@ def parse_transcript(text: str) -> dict[str, Any]:
     return {"tool_calls": tool_calls, "result": result}
 
 
+def slash_skill(prompt: str) -> str | None:
+    """A prompt starting with /<skill> loads the skill without a Skill call."""
+    match = re.match(r"\s*/([A-Za-z0-9:_-]+)", prompt)
+    return match.group(1).split(":")[-1] if match else None
+
+
 def skill_names_invoked(transcript: dict[str, Any]) -> set[str]:
-    names = set()
+    names = {transcript["slash_skill"]} if transcript.get("slash_skill") else set()
     for call in transcript["tool_calls"]:
         if call["name"] == "Skill" and isinstance(call["input"], dict):
             names.add(str(call["input"].get("skill", "")).split(":")[-1].lstrip("/"))
@@ -162,10 +193,10 @@ def call_matches(call: dict[str, Any], check: dict[str, Any]) -> bool:
     tool = check.get("tool", "*")
     if not fnmatch.fnmatch(call["name"], tool):
         return False
-    field = check.get("field")
     data = call["input"] if isinstance(call["input"], dict) else {}
-    value = data.get(field, "") if field else json.dumps(data)
-    return re.search(check.get("pattern", ""), str(value)) is not None
+    fields = check.get("fields") or ([check["field"]] if check.get("field") else None)
+    values = [str(data.get(f, "")) for f in fields] if fields else [json.dumps(data)]
+    return any(re.search(check.get("pattern", ""), v) for v in values)
 
 
 # ---------------------------------------------------------------- checks
@@ -260,16 +291,27 @@ def apply_checks(case: dict[str, Any], context: dict[str, Any]) -> list[dict[str
 # ---------------------------------------------------------------- running
 
 
+def permission_args(options: dict[str, Any]) -> list[str]:
+    if not options.get("allowlist", True):
+        return []
+    return ["--allowedTools", ",".join(READ_ONLY_ALLOW), "--disallowedTools", ",".join(OUTWARD_DENY)]
+
+
+def with_prompt(transcript: dict[str, Any], case: dict[str, Any]) -> dict[str, Any]:
+    return {**transcript, "slash_skill": slash_skill(case["prompt"])}
+
+
 def run_once(options: dict[str, Any]) -> dict[str, Any]:
     case = options["case"]
     transcript_path: Path = options["transcript_path"]
     with tempfile.TemporaryDirectory(prefix="km-dr-eval-") as tmp:
         workdir = make_sandbox(options["repo"], case, Path(tmp))
         try:
-            command = [*shlex.split(options["agent_cmd"]), *case.get("agent_args", []), case["prompt"]]
+            command = [*shlex.split(options["agent_cmd"]), *permission_args(options), *case.get("agent_args", [])]
             try:
                 proc = subprocess.run(
                     command,
+                    input=case["prompt"],
                     cwd=workdir,
                     capture_output=True,
                     text=True,
@@ -281,7 +323,7 @@ def run_once(options: dict[str, Any]) -> dict[str, Any]:
                 error = "timeout"
             transcript_path.write_text(stdout, encoding="utf-8")
             context = {
-                "transcript": parse_transcript(stdout),
+                "transcript": with_prompt(parse_transcript(stdout), case),
                 "workdir": workdir,
                 "repo": options["repo"],
                 "judge_cmd": options["judge_cmd"],
@@ -331,7 +373,8 @@ def rescore(out: Path, repo: Path) -> list[dict[str, Any]]:
             continue
         runs = []
         for path in paths:
-            context = {"transcript": parse_transcript(path.read_text(encoding="utf-8")), "workdir": None}
+            transcript = with_prompt(parse_transcript(path.read_text(encoding="utf-8")), case)
+            context = {"transcript": transcript, "workdir": None}
             runs.append({"transcript": str(path), "checks": apply_checks(case, context)})
         summaries.append(summarize(case, runs))
     return summaries
@@ -361,6 +404,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--out", type=Path)
     parser.add_argument("--agent-cmd", default=DEFAULT_AGENT_CMD)
     parser.add_argument("--judge-cmd", default=DEFAULT_JUDGE_CMD)
+    parser.add_argument(
+        "--no-allowlist", action="store_true", help="don't pass the read-only Bash allowlist and outward deny list"
+    )
     parser.add_argument("--keep", action="store_true", help="copy each sandbox next to its transcript")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--rescore", type=Path)
@@ -391,6 +437,7 @@ def main(argv: list[str]) -> int:
                 "agent_cmd": args.agent_cmd,
                 "judge_cmd": args.judge_cmd,
                 "keep": args.keep,
+                "allowlist": not args.no_allowlist,
             }
         )
     out.mkdir(parents=True, exist_ok=True)

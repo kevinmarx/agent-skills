@@ -10,7 +10,7 @@ import re
 import sys
 from pathlib import Path
 
-prompt = sys.argv[-1]
+prompt = sys.stdin.read()
 content = []
 skill = re.search(r"/([a-z0-9-]+)", prompt)
 if skill:

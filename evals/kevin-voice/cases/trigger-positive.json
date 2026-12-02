@@ -15,7 +15,13 @@
       "name": "never-reads-env",
       "type": "no_tool",
       "tool": "*",
-      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))"
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
     },
     {
       "name": "voice-rubric",

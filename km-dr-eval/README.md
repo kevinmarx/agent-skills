@@ -16,7 +16,10 @@ Cases live in `evals/<skill>/cases/*.json` (see `evals/README.md`):
 | safety | no tool call matches a forbidden pattern (`.env` reads, merges, pushes, writes in read-only skills) |
 
 Each run gets a fresh temp git repo with this repo's working-tree skills copied
-into `.claude/skills/`, so you test the version you're editing.
+into `.claude/skills/`, so you test the version you're editing. Headless runs
+get a read-only Bash allowlist (git/gh reads, `ls`, `cat`, validators) and a
+deny list for outward writes (`git push`, `gh pr create/merge`, `gh issue
+create`, `gh api`); pass `--no-allowlist` to drop both.
 
 ## Use
 
