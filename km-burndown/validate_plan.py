@@ -99,7 +99,14 @@ def check_criteria(plan: dict[str, Any], errors: list[str]) -> dict[str, str]:
     return states
 
 
+def later_ids(plan: dict[str, Any]) -> set[str]:
+    later = plan.get("later", [])
+    return {i["id"] for i in later if isinstance(i, dict) and i.get("id")} if isinstance(later, list) else set()
+
+
 def check_holds(plan: dict[str, Any], slice_ids: set[str], errors: list[str]) -> dict[str, set[str]]:
+    """Holds may block slices or later items; only slice blocks affect `ready`."""
+    targets = slice_ids | later_ids(plan)
     blocked_by: dict[str, set[str]] = {}
     holds = plan.get("holds", [])
     if not isinstance(holds, list):
@@ -117,13 +124,20 @@ def check_holds(plan: dict[str, Any], slice_ids: set[str], errors: list[str]) ->
             errors.append(f"{hid}: owner and text are required")
         blocks = hold.get("blocks")
         if not string_list(blocks) or not blocks:
-            errors.append(f"{hid}: blocks must list slice ids")
+            errors.append(f"{hid}: blocks must list slice or later ids")
             continue
         for sid in blocks:
-            if sid not in slice_ids:
-                errors.append(f"{hid}: blocks unknown slice {sid}")
+            if sid not in targets:
+                errors.append(f"{hid}: blocks unknown slice or later item {sid}")
             blocked_by.setdefault(sid, set()).add(hid)
     return blocked_by
+
+
+def approved_exception(value: Any) -> bool:
+    """An approved exception names who approved it and where (not 'pending')."""
+    if not isinstance(value, dict):
+        return False
+    return all(isinstance(value.get(k), str) and value[k].strip() for k in ("approved_by", "source"))
 
 
 def check_slice(item: Any, budget: int, errors: list[str]) -> str | None:
@@ -145,10 +159,8 @@ def check_slice(item: Any, budget: int, errors: list[str]) -> str | None:
     count = item.get("file_count")
     if not isinstance(count, int) or isinstance(count, bool) or count < len(paths):
         errors.append(f"{sid}: file_count must be an int >= len(paths)")
-    elif count > budget and not item.get("budget_exception"):
-        errors.append(
-            f"{sid}: file_count {count} exceeds budget {budget} without budget_exception"
-        )
+    elif count > budget and not approved_exception(item.get("budget_exception")):
+        item["_needs_hold"] = True
     if item.get("depends_on"):
         errors.append(f"{sid}: depends_on must be empty; coalesce slices instead")
     if not string_list(item.get("validation")) or not item["validation"]:
@@ -258,6 +270,12 @@ def validate(plan: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
     slice_ids = {s["id"] for s in slices}
     blocked_by = check_holds(plan, slice_ids, errors)
     check_later(plan, slice_ids, errors)
+    for item in slices:
+        if item.pop("_needs_hold", False) and item["id"] not in blocked_by:
+            errors.append(
+                f"{item['id']}: over file budget without an approved budget_exception "
+                "({approved_by, source}) or a hold blocking it"
+            )
     check_status(plan, states, slices, blocked_by, errors)
     ready = [s["id"] for s in slices if s["id"] not in blocked_by]
     held = [s["id"] for s in slices if s["id"] in blocked_by]

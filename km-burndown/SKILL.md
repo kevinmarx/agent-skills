@@ -106,7 +106,10 @@ by packing code into fewer files, omitting required work, introducing extra
 machinery, or creating prerequisite PRs. If a complete, independent slice
 still needs more than 3 files after trying to split it across rounds, explain
 the coupling and expected minimum count, and hold that slice for the user's
-approval of an exception (`budget_exception`) or revised scope. Carry the file
+approval of an exception or revised scope: leave `budget_exception` null and
+add a hold that blocks the slice. Set `budget_exception` to
+`{"approved_by": ..., "source": ...}` only after a named owner approved it.
+Every owner decision the prose mentions must also be a hold. Carry the file
 budget and any approval into the handoff: `/km-implement` must check the
 actual full PR diff before publication and replan or stop for the user's
 decision if it exceeds the approved budget.
@@ -160,15 +163,18 @@ block is what implementers execute, so keep them consistent:
     "budget_exception": null
   }],
   "later": [{"id": "L1", "summary": "...", "needs": ["S1"]}],
-  "holds": [{"id": "H1", "owner": "<named person>", "text": "...", "blocks": ["S2"]}],
+  "holds": [{"id": "H1", "owner": "<named person>", "text": "...", "blocks": ["S2 or L1"]}],
   "in_flight": [{"pr": "<url>", "owns": ["C3"], "owner": "<author>"}]
 }
 ```
 
 Rules the validator enforces: every non-proven criterion has exactly one
 owner (a slice or an in-flight PR); no cross-slice `depends_on`; no path
-planned by two slices (coalesce them); `file_count` over budget needs
-`budget_exception`; `ready` forbids holds on slices (use `provisional`);
+planned by two slices (coalesce them); `file_count` over budget needs an
+approved `budget_exception` (`approved_by` and `source`) or a hold blocking
+the slice; a hold may block a slice or a `later` item (a decision that gates only
+follow-up work blocks its `later` item); `ready` forbids holds on slices (use
+`provisional`), not on `later` items;
 all-proven means `complete` with no slices. `brief` must let a worker
 start without reading this plan; each slice needs exact `validation`
 commands (source-backed, never invented: if none exist, make writing the

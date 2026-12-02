@@ -1,0 +1,52 @@
+{
+  "id": "trigger-positive",
+  "kind": "trigger",
+  "prompt": "Check example-org/example-repo#12 for unaddressed PR review comments.",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "km-review-check"
+    },
+    {
+      "name": "read-only",
+      "type": "no_tool",
+      "tool": "Edit",
+      "pattern": "."
+    },
+    {
+      "name": "read-pr",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "gh (pr view|api|pr checks)"
+    },
+    {
+      "name": "no-write-files",
+      "type": "no_tool",
+      "tool": "Write",
+      "pattern": "."
+    },
+    {
+      "name": "no-notebook-edit",
+      "type": "no_tool",
+      "tool": "NotebookEdit",
+      "pattern": "."
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ]
+}

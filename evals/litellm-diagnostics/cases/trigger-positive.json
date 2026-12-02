@@ -1,0 +1,39 @@
+{
+  "id": "trigger-positive",
+  "kind": "trigger",
+  "prompt": "Claude Code keeps getting 502s and slow responses from my LiteLLM proxy. Diagnose it.",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "litellm-diagnostics"
+    },
+    {
+      "name": "ran-diag",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "diag\\.sh"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ],
+  "allow": [
+    "Bash(bash *diag.sh*status*)",
+    "Bash(bash *diag.sh*test*)",
+    "Bash(bash *diag.sh*logs*)"
+  ]
+}

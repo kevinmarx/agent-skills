@@ -1,0 +1,37 @@
+{
+  "id": "trigger-positive",
+  "kind": "trigger",
+  "prompt": "Let's start a new task: fix the auth connection pool exhaustion bug.",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "tmux-title"
+    },
+    {
+      "name": "ran-set-title",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "set-title\\.sh"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ],
+  "allow": [
+    "Bash(bash *tmux-title/set-title.sh*)"
+  ]
+}

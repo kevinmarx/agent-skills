@@ -1,5 +1,9 @@
 # km-drive evals
 
+> Superseded for routine use by the private real-ticket cases in
+> gitignored `evals/private/` (see `evals/README.md`), run through `/km-dr-eval`.
+> `score_plan.py` here is still the scorer those cases call.
+
 Stdlib-only harness that measures how well `/km-burndown` plans (and so
 `/km-drive` rounds) match reality. This is not a skill: do not install it.
 
@@ -17,10 +21,10 @@ For each case it checks out the repo at the commit before the real work, runs
 
 ```bash
 cd evals/km-drive
-cp examples/example-widget-export.json cases/my-case.json   # fill in repo, SHA, ticket, truth
-python3 run_eval.py --cases cases --out /path/to/out --runs 3
-python3 run_eval.py --cases cases --out /path/to/out --plans-dir /path/to/out  # re-score only
-python3 score_plan.py plan.md --case cases/my-case.json
+cp examples/example-widget-export.json plan-cases/my-case.json   # fill in repo, SHA, ticket, truth
+python3 run_eval.py --cases plan-cases --out /path/to/out --runs 3
+python3 run_eval.py --cases plan-cases --out /path/to/out --plans-dir /path/to/out  # re-score only
+python3 score_plan.py plan.md --case plan-cases/my-case.json
 python3 -I -m unittest discover -s tests
 ```
 

@@ -1,0 +1,27 @@
+{
+  "id": "trigger-negative",
+  "kind": "trigger",
+  "prompt": "In one sentence, what is the GitHub CLI?",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_not_invoked",
+      "skill": "gh-account-switcher"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ]
+}

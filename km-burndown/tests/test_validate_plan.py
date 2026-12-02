@@ -46,8 +46,18 @@ class ValidatePlanTests(unittest.TestCase):
         plan = copy.deepcopy(self.plan)
         plan["slices"][0]["file_count"] = 4
         self.assertTrue(any("budget" in e for e in self.errors(plan)))
+        plan["slices"][0]["budget_exception"] = "pending owner approval"
+        self.assertTrue(any("approved budget_exception" in e for e in self.errors(plan)))
         plan["slices"][0]["budget_exception"] = {"approved_by": "owner", "source": "comment"}
         self.assertEqual(self.errors(plan), [])
+
+    def test_over_budget_with_hold_is_provisional(self):
+        plan = copy.deepcopy(self.plan)
+        plan["slices"][0]["file_count"] = 6
+        plan["status"] = "provisional"
+        plan["holds"] = [{"id": "H1", "owner": "pm", "text": "approve 6 files", "blocks": ["S1"]}]
+        errors, ready, held = validate_plan.validate(plan)
+        self.assertEqual((errors, ready, held), ([], [], ["S1"]))
 
     def test_unowned_criterion_and_double_owner(self):
         plan = copy.deepcopy(self.plan)
@@ -80,6 +90,15 @@ class ValidatePlanTests(unittest.TestCase):
         self.assertEqual(self.errors(plan), [])
         plan["later"][0]["needs"] = ["S9"]
         self.assertTrue(any("unknown slice" in e for e in self.errors(plan)))
+
+    def test_hold_on_later_item_keeps_plan_ready(self):
+        plan = copy.deepcopy(self.plan)
+        plan["later"] = [{"id": "L1", "summary": "wire sharing", "needs": ["S1"]}]
+        plan["holds"] = [{"id": "H1", "owner": "pm", "text": "decide sharing", "blocks": ["L1"]}]
+        errors, ready, held = validate_plan.validate(plan)
+        self.assertEqual((errors, ready, held), ([], ["S1"], []))
+        plan["holds"][0]["blocks"] = ["L9"]
+        self.assertTrue(any("unknown slice or later" in e for e in self.errors(plan)))
 
     def test_complete_requires_all_proven_and_no_slices(self):
         plan = copy.deepcopy(self.plan)

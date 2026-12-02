@@ -1,0 +1,34 @@
+{
+  "id": "trigger-positive",
+  "kind": "trigger",
+  "prompt": "Save my session context so I can pick this up in a new session tomorrow.",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "session-handoff"
+    },
+    {
+      "name": "tried-handoff-save",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "handoff\\.sh\\s+save"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ]
+}

@@ -2,8 +2,8 @@
 """Run /km-burndown on eval cases at their pre-work commit and score the plans.
 
 Usage:
-    run_eval.py --cases cases/ --out OUT_DIR [--runs 3] [--agent-cmd "claude -p"]
-    run_eval.py --cases cases/ --out OUT_DIR --plans-dir EXISTING   # score only
+    run_eval.py --cases plan-cases/ --out OUT_DIR [--runs 3] [--agent-cmd "claude -p"]
+    run_eval.py --cases plan-cases/ --out OUT_DIR --plans-dir EXISTING   # score only
 
 Each case JSON: {"id", "repo_path", "base_sha", "ticket", "truth_paths",
 "expect": {...}}. A detached worktree at base_sha is created per run so the

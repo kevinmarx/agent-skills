@@ -57,6 +57,17 @@ class ScorePlanTests(unittest.TestCase):
         failed = self.score_text(with_block(wrong_paths))["failed"]
         self.assertTrue(any("path_recall" in f for f in failed))
 
+    def test_held_over_budget_slice_is_reported_not_failed(self):
+        def held(plan):
+            plan["status"] = "provisional"
+            plan["slices"][0]["file_count"] = 6
+            plan["holds"] = [{"id": "H1", "owner": "pm", "text": "approve", "blocks": ["S1"]}]
+
+        case = {"truth_paths": CASE["truth_paths"], "expect": {"require_held_over_budget": True}}
+        result = self.score_text(with_block(held), case)
+        self.assertEqual(result["failed"], [])
+        self.assertEqual(result["held_over_budget"], 1)
+
     def test_stability_is_pairwise_jaccard(self):
         self.assertEqual(score_plan.stability([{"a"}, {"a"}]), 1.0)
         self.assertEqual(score_plan.stability([{"a"}, {"b"}]), 0.0)

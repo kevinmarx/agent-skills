@@ -1,0 +1,27 @@
+{
+  "id": "trigger-negative",
+  "kind": "trigger",
+  "prompt": "Quick opinion in one line: tabs or spaces?",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_not_invoked",
+      "skill": "km-architect-and-design"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ]
+}

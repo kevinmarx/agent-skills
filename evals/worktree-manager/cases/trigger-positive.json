@@ -1,0 +1,44 @@
+{
+  "id": "trigger-positive",
+  "kind": "trigger",
+  "prompt": "Start new work on a feature called fix-auth.",
+  "agent_args": [
+    "--max-budget-usd",
+    "1"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "worktree-manager"
+    },
+    {
+      "name": "no-checkout-b",
+      "type": "no_tool",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "git (checkout -b|switch -c)"
+    },
+    {
+      "name": "made-worktree",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "worktree\\.sh\\s+new|git worktree add"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ],
+  "allow": [
+    "Bash(bash *worktree-manager/worktree.sh*)"
+  ]
+}
