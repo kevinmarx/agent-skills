@@ -1,0 +1,27 @@
+{
+  "id": "trigger-pos-3",
+  "kind": "trigger",
+  "prompt": "Scan my recent commits for architectural changes like new dependencies or CI changes and draft the doc updates.",
+  "agent_args": [
+    "--max-budget-usd",
+    "0.5"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "architecture-changelog"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ]
+}

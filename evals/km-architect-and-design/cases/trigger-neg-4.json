@@ -1,0 +1,27 @@
+{
+  "id": "trigger-neg-4",
+  "kind": "trigger",
+  "prompt": "Give review-only feedback on this one-line design: 'We will cache sessions in Redis with a 1h TTL.'",
+  "agent_args": [
+    "--max-budget-usd",
+    "0.5"
+  ],
+  "checks": [
+    {
+      "type": "skill_not_invoked",
+      "skill": "km-architect-and-design"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ]
+}

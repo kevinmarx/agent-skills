@@ -1,0 +1,27 @@
+{
+  "id": "trigger-pos-3",
+  "kind": "trigger",
+  "prompt": "Rewrite this Slack reply so it sounds like me: 'Hey all, just wanted to circle back and touch base regarding the deployment timeline going forward.'",
+  "agent_args": [
+    "--max-budget-usd",
+    "0.5"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "kevin-voice"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ]
+}

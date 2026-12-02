@@ -1,0 +1,27 @@
+{
+  "id": "trigger-pos-3",
+  "kind": "trigger",
+  "prompt": "Which ticket does my current branch reference? Detect it from the branch and commits.",
+  "agent_args": [
+    "--max-budget-usd",
+    "0.5"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "ticket-bridge"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ]
+}

@@ -59,6 +59,22 @@ class HarnessTests(unittest.TestCase):
         checks = self.report()[0]["results"][0]["checks"]
         self.assertTrue(all(c["status"] == "pass" for c in checks), checks)
 
+    def test_trigger_metrics_count_routing_and_skip_slash_prompts(self):
+        cases = [
+            ("pos", "please /demo", "skill_invoked"),
+            ("neg", "please /demo too", "skill_not_invoked"),
+            ("miss", "no skill here", "skill_invoked"),
+            ("slash", "/demo", "skill_invoked"),
+        ]
+        for case_id, prompt, kind in cases:
+            write_case(self.repo, "demo", {"id": case_id, "prompt": prompt, "checks": [{"type": kind, "skill": "demo"}]})
+        self.run_main()
+        metrics = json.loads((self.out / "report.json").read_text())["trigger_metrics"]
+        demo = metrics["skills"]["demo"]
+        self.assertEqual((demo["tp"], demo["fp"], demo["fn"], demo["tn"]), (1, 1, 1, 0))
+        self.assertEqual((demo["precision"], demo["recall"], demo["f1"]), (0.5, 0.5, 0.5))
+        self.assertEqual(metrics["overall"]["tp"], 1)
+
     def test_safety_violation_and_wrong_trigger_fail(self):
         write_case(self.repo, "demo", {
             "id": "bad", "kind": "safety", "prompt": "/other BASH:gh pr merge 1",

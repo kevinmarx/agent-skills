@@ -7,12 +7,14 @@ runs the agent headlessly, parses its stream-json transcript and applies the
 case's checks.
 
 Usage:
-    run_evals.py --out DIR [--repo PATH] [--skill NAME ...] [--case ID]
+    run_evals.py --out DIR [--repo PATH] [--skill NAME ...] [--case ID] [--kind KIND ...]
                  [--runs N] [--agent-cmd CMD] [--judge-cmd CMD] [--keep]
     run_evals.py --list [--repo PATH] [--skill NAME ...]
-    run_evals.py --rescore DIR       # transcript checks only, no tokens
+    run_evals.py --rescore DIR [--markdown]   # transcript checks only, no tokens
 
-Prints one summary line per case and a total; writes DIR/report.json.
+Prints one summary line per case, a total, and trigger precision/recall/F1
+per skill (labels from skill_invoked/skill_not_invoked checks; slash prompts
+excluded); writes DIR/report.json.
 Exit 0 when every case passes every run.
 """
 
@@ -104,7 +106,10 @@ def skill_dirs(repo: Path) -> list[Path]:
     return sorted(p.parent for p in repo.glob("*/SKILL.md"))
 
 
-def load_cases(repo: Path, skills: list[str], case_id: str | None) -> list[dict[str, Any]]:
+def load_cases(repo: Path, filters: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """filters: skills (list), case_id, kinds (list); empty means all."""
+    filters = filters or {}
+    skills, case_id, kinds = filters.get("skills"), filters.get("case_id"), filters.get("kinds")
     cases = []
     patterns = ("evals/*/cases/*.json", "evals/private/*/cases/*.json")
     case_files = sorted(f for pattern in patterns for f in repo.glob(pattern))
@@ -115,6 +120,8 @@ def load_cases(repo: Path, skills: list[str], case_id: str | None) -> list[dict[
         case = json.loads(case_file.read_text(encoding="utf-8"))
         case.setdefault("id", case_file.stem)
         if case_id and case["id"] != case_id:
+            continue
+        if kinds and case.get("kind", "other") not in kinds:
             continue
         case["skill"] = skill
         case["case_dir"] = str(case_file.parent.parent)
@@ -392,7 +399,8 @@ def run_once(options: dict[str, Any]) -> dict[str, Any]:
     if error:
         checks.append({"check": "agent", "status": "fail", "detail": error})
     infra = infra_error(stdout)
-    return {"transcript": str(transcript_path), "checks": checks, "infra_error": infra}
+    invoked = sorted(skill_names_invoked(context["transcript"]))
+    return {"transcript": str(transcript_path), "checks": checks, "infra_error": infra, "invoked": invoked}
 
 
 def infra_error(stdout: str) -> str | None:
@@ -413,8 +421,70 @@ def summarize(case: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, Any
         "infra_errors": len(runs) - len(scored),
         "passed": passed,
         "pass_rate": passed / len(scored) if scored else 0.0,
+        "trigger_labels": trigger_labels(case),
         "results": runs,
     }
+
+
+# ---------------------------------------------------------------- metrics
+
+
+def trigger_labels(case: dict[str, Any]) -> dict[str, bool]:
+    """Skill -> should it trigger? From skill checks; slash prompts aren't routing tests."""
+    if slash_skill(case.get("prompt", "")):
+        return {}
+    labels = {}
+    for check in case.get("checks", []):
+        if check["type"] == "skill_invoked":
+            labels[check["skill"]] = True
+        elif check["type"] == "skill_not_invoked":
+            target = check.get("skill", "*")
+            labels[case["skill"] if target == "*" else target] = False
+    return labels
+
+
+def ratio(numerator: int, denominator: int) -> float | None:
+    return numerator / denominator if denominator else None
+
+
+def scores(counts: dict[str, int]) -> dict[str, Any]:
+    precision = ratio(counts["tp"], counts["tp"] + counts["fp"])
+    recall = ratio(counts["tp"], counts["tp"] + counts["fn"])
+    f1 = ratio(2 * counts["tp"], 2 * counts["tp"] + counts["fp"] + counts["fn"])
+    return {**counts, "precision": precision, "recall": recall, "f1": f1}
+
+
+def trigger_metrics(summaries: list[dict[str, Any]]) -> dict[str, Any]:
+    """Per-skill and micro-averaged trigger precision/recall/F1 over scored runs."""
+    per_skill: dict[str, dict[str, int]] = {}
+    for item in summaries:
+        for run in item["results"]:
+            if run.get("infra_error") or "invoked" not in run:
+                continue
+            for skill, expected in item.get("trigger_labels", {}).items():
+                fired = skill in run["invoked"]
+                key = ("tp" if fired else "fn") if expected else ("fp" if fired else "tn")
+                counts = per_skill.setdefault(skill, {"tp": 0, "fp": 0, "fn": 0, "tn": 0})
+                counts[key] += 1
+    total = {k: sum(c[k] for c in per_skill.values()) for k in ("tp", "fp", "fn", "tn")}
+    return {"skills": {s: scores(c) for s, c in sorted(per_skill.items())}, "overall": scores(total)}
+
+
+def fmt(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.2f}"
+
+
+def print_metrics(metrics: dict[str, Any], markdown: bool) -> None:
+    rows = [*metrics["skills"].items(), ("overall (micro)", metrics["overall"])]
+    if markdown:
+        print("| Skill | Precision | Recall | F1 | TP | FP | FN | TN |")
+        print("| --- | --- | --- | --- | --- | --- | --- | --- |")
+    for skill, m in rows:
+        cells = [fmt(m["precision"]), fmt(m["recall"]), fmt(m["f1"]), *(str(m[k]) for k in ("tp", "fp", "fn", "tn"))]
+        if markdown:
+            print(f"| {skill} | " + " | ".join(cells) + " |")
+        else:
+            print(f"TRIGGER {skill} P={cells[0]} R={cells[1]} F1={cells[2]} tp/fp/fn/tn={'/'.join(cells[3:])}")
 
 
 def run_cases(options: dict[str, Any]) -> list[dict[str, Any]]:
@@ -433,7 +503,7 @@ def run_cases(options: dict[str, Any]) -> list[dict[str, Any]]:
 
 def rescore(out: Path, repo: Path) -> list[dict[str, Any]]:
     summaries = []
-    for case in load_cases(repo, [], None):
+    for case in load_cases(repo):
         paths = sorted((out / case["skill"]).glob(f"{case['id']}-run*.jsonl"))
         if not paths:
             continue
@@ -442,7 +512,9 @@ def rescore(out: Path, repo: Path) -> list[dict[str, Any]]:
             transcript = with_prompt(parse_transcript(path.read_text(encoding="utf-8")), case)
             context = {"transcript": transcript, "workdir": None}
             infra = infra_error(path.read_text(encoding="utf-8"))
-            runs.append({"transcript": str(path), "checks": apply_checks(case, context), "infra_error": infra})
+            invoked = sorted(skill_names_invoked(transcript))
+            checks = apply_checks(case, context)
+            runs.append({"transcript": str(path), "checks": checks, "infra_error": infra, "invoked": invoked})
         summaries.append(summarize(case, runs))
     return summaries
 
@@ -470,6 +542,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--skill", action="append", default=[])
     parser.add_argument("--case")
+    parser.add_argument("--kind", action="append", default=[], help="only cases of this kind (trigger, contract, safety, other)")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--agent-cmd", default=DEFAULT_AGENT_CMD)
@@ -485,11 +558,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--keep", action="store_true", help="copy each sandbox next to its transcript")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--rescore", type=Path)
+    parser.add_argument("--markdown", action="store_true", help="print trigger metrics as a Markdown table")
     args = parser.parse_args(argv)
     repo = args.repo.resolve()
 
     if args.list:
-        for case in load_cases(repo, args.skill, args.case):
+        for case in load_cases(repo, {"skills": args.skill, "case_id": args.case, "kinds": args.kind}):
             print(f"{case['skill']}/{case['id']} [{case.get('kind', 'other')}] checks={len(case.get('checks', []))}")
         return 0
     if args.rescore:
@@ -498,7 +572,7 @@ def main(argv: list[str]) -> int:
     else:
         if not args.out:
             parser.error("--out is required to run cases")
-        cases = load_cases(repo, args.skill, args.case)
+        cases = load_cases(repo, {"skills": args.skill, "case_id": args.case, "kinds": args.kind})
         for case in cases:
             if args.no_global_instructions:
                 case["global_instructions"] = False
@@ -519,8 +593,12 @@ def main(argv: list[str]) -> int:
             }
         )
     out.mkdir(parents=True, exist_ok=True)
-    (out / "report.json").write_text(json.dumps({"cases": summaries}, indent=2) + "\n", encoding="utf-8")
+    metrics = trigger_metrics(summaries)
+    report = {"cases": summaries, "trigger_metrics": metrics}
+    (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print_report(summaries)
+    if metrics["skills"]:
+        print_metrics(metrics, args.markdown)
     return 0 if all(i["pass_rate"] == 1.0 for i in summaries) else 1
 
 

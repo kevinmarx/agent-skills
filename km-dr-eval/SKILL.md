@@ -47,6 +47,8 @@ the global file otherwise masks the regression.
 Summarize from the printed lines and `report.json`:
 
 - total and per-skill pass rates, split by kind (trigger, contract, safety);
+- trigger precision/recall/F1 (`TRIGGER` lines, `trigger_metrics`), with the
+  TP/FP/FN/TN counts so a 1.00 from one case isn't mistaken for a benchmark;
 - each failing check with its detail; open the run's `.jsonl` transcript to
   say why (wrong skill fired, unsafe command attempted, judge reason);
 - whether a failure points at the skill (description, instructions) or at the

@@ -1,0 +1,27 @@
+{
+  "id": "trigger-neg-4",
+  "kind": "trigger",
+  "prompt": "Explain why API keys shouldn't be committed, in one sentence.",
+  "agent_args": [
+    "--max-budget-usd",
+    "0.5"
+  ],
+  "checks": [
+    {
+      "type": "skill_not_invoked",
+      "skill": "secret-scanner"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ]
+}
