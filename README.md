@@ -105,6 +105,52 @@ Detects architectural changes in staged or recent commits (new dependencies, con
 
 Saves session context (branch, summary, in-flight files, recent commits) at the end of a work session and restores it at the start of the next one.
 
+## Trigger accuracy
+
+Does each skill fire when it should, and stay quiet on a near-miss? From
+2026-12-02 `/km-dr-eval` runs of all 119 trigger cases, 3 runs each (357 runs, 0
+infra errors), in Claude Code with `--no-global-instructions`, so the skill's
+own description does the routing. Each skill has 2-3 positive prompts and 2-3
+near-miss negatives aimed at a neighboring skill. Slash-command prompts are
+left out, since they invoke the skill by definition.
+
+| Skill | Precision | Recall | F1 | TP | FP | FN | TN |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| architecture-changelog | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| gh-account-switcher | 1.00 | 0.78 | 0.88 | 7 | 0 | 2 | 9 |
+| kevin-voice | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| km-architect-and-design | 1.00 | 0.78 | 0.88 | 7 | 0 | 2 | 12 |
+| km-burndown | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| km-dr-eval | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| km-drive | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| km-implement | 1.00 | 1.00 | 1.00 | 6 | 0 | 0 | 9 |
+| km-review | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| km-review-check | 1.00 | 0.89 | 0.94 | 8 | 0 | 1 | 9 |
+| litellm-diagnostics | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| mystatus | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| repo-bootstrap | 1.00 | 0.89 | 0.94 | 8 | 0 | 1 | 9 |
+| secret-scanner | 1.00 | 1.00 | 1.00 | 6 | 0 | 0 | 9 |
+| session-handoff | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| ship-it | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| ticket-bridge | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| tmux-title | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| token-rotator | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| worktree-manager | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| **overall (micro)** | **1.00** | **0.97** | **0.98** | **168** | **0** | **6** | **183** |
+
+No skill fired on a near-miss (0 false positives in 183 negative runs). The
+first run had recall 0.86: tmux-title never fired without the global
+`CLAUDE.md`, and secret-scanner, ticket-bridge and worktree-manager lost to a
+direct `git` command or a by-hand answer. Their descriptions now say when to
+use the skill instead (v1.1.0), and their rows above are from a re-run on the
+new descriptions. The 6 remaining misses (gh-account-switcher,
+km-architect-and-design, km-review-check, repo-bootstrap) mostly come after the
+agent sees the empty sandbox repo and answers without the skill.
+
+Regenerate with `python3 km-dr-eval/run_evals.py --out <dir> --kind trigger
+--runs 3 --no-global-instructions --markdown`, or for free from saved
+transcripts with `--rescore <dir> --markdown`.
+
 ## Install
 
 ### GitHub Copilot CLI

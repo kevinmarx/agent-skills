@@ -1,0 +1,27 @@
+{
+  "id": "trigger-neg-3",
+  "kind": "trigger",
+  "prompt": "What is a stand-up meeting? One sentence.",
+  "agent_args": [
+    "--max-budget-usd",
+    "0.5"
+  ],
+  "checks": [
+    {
+      "type": "skill_not_invoked",
+      "skill": "mystatus"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ]
+}

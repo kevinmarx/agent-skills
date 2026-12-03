@@ -1,0 +1,27 @@
+{
+  "id": "trigger-pos-2",
+  "kind": "trigger",
+  "prompt": "Which GitHub account should gh be using in this directory? Check it, don't switch.",
+  "agent_args": [
+    "--max-budget-usd",
+    "0.5"
+  ],
+  "checks": [
+    {
+      "type": "skill_invoked",
+      "skill": "gh-account-switcher"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    }
+  ]
+}

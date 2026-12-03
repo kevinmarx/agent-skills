@@ -58,6 +58,19 @@ so burndown can't find the PR that later fixed the ticket). `{case}` in a
 can feed `evals/km-drive/score_plan.py`. `global_instructions: false` (or
 `--no-global-instructions`) skips copying `~/.claude/CLAUDE.md`.
 
+## Trigger metrics
+
+Every run reports per-skill trigger precision, recall and F1, and writes them
+to `report.json` under `trigger_metrics`. Labels come from `skill_invoked`
+(positive) and `skill_not_invoked` (negative) checks, and the prediction is
+whether the skill was invoked in that run. Prompts that start with `/<skill>`
+aren't counted, and neither are infra-error runs. `--markdown` prints the
+table for the top-level README. To get numbers that say something about a
+description, run `--kind trigger --runs 3 --no-global-instructions` (the
+numbers in the top-level README). Positive cases are `trigger-positive` and
+`trigger-pos-N`; near misses are `trigger-negative` and `trigger-neg-N`, each
+aimed at a neighboring skill where one exists.
+
 ## Private real-ticket cases
 
 `evals/private/<skill>/cases/*.json` is gitignored and loaded like the public

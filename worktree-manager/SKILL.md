@@ -1,7 +1,7 @@
 ---
 name: worktree-manager
-version: 1.0.0
-description: Manage git worktrees with branch naming conventions (users/kemarx/*). Use when starting new work, listing worktrees, or cleaning up stale ones.
+version: 1.1.0
+description: Manage git worktrees with branch naming conventions (users/kemarx/*). Use when starting new work, and whenever asked to list, switch to or clean up worktrees. Use this skill rather than running git worktree commands directly.
 ---
 
 # worktree-manager
