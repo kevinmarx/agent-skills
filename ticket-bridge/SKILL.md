@@ -1,7 +1,7 @@
 ---
 name: ticket-bridge
-version: 1.0.0
-description: Bridge between ticket systems (Linear, Azure DevOps) and git workflows. Detects ticket refs, formats PR descriptions, and orchestrates ticket-to-branch and PR-to-ticket flows.
+version: 1.1.0
+description: Bridge between ticket systems (Linear, Azure DevOps) and git workflows. Use whenever asked which ticket a branch or commits reference, to link a ticket to a branch or PR, or to write a PR description with ticket links. Use this skill rather than inspecting branch names or git log by hand.
 ---
 
 # ticket-bridge

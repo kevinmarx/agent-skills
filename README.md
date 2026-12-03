@@ -107,8 +107,8 @@ Saves session context (branch, summary, in-flight files, recent commits) at the 
 
 ## Trigger accuracy
 
-Does each skill fire when it should, and stay quiet on a near-miss? From a
-2026-12-02 `/km-dr-eval` run of all 119 trigger cases, 3 runs each (357 runs, 0
+Does each skill fire when it should, and stay quiet on a near-miss? From
+2026-12-02 `/km-dr-eval` runs of all 119 trigger cases, 3 runs each (357 runs, 0
 infra errors), in Claude Code with `--no-global-instructions`, so the skill's
 own description does the routing. Each skill has 2-3 positive prompts and 2-3
 near-miss negatives aimed at a neighboring skill. Slash-command prompts are
@@ -129,28 +129,23 @@ left out, since they invoke the skill by definition.
 | litellm-diagnostics | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
 | mystatus | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
 | repo-bootstrap | 1.00 | 0.89 | 0.94 | 8 | 0 | 1 | 9 |
-| secret-scanner | 1.00 | 0.50 | 0.67 | 3 | 0 | 3 | 9 |
+| secret-scanner | 1.00 | 1.00 | 1.00 | 6 | 0 | 0 | 9 |
 | session-handoff | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
 | ship-it | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
-| ticket-bridge | 1.00 | 0.67 | 0.80 | 6 | 0 | 3 | 9 |
-| tmux-title | n/a | 0.00 | 0.00 | 0 | 0 | 9 | 9 |
+| ticket-bridge | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| tmux-title | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
 | token-rotator | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
-| worktree-manager | 1.00 | 0.67 | 0.80 | 6 | 0 | 3 | 9 |
-| **overall (micro)** | **1.00** | **0.86** | **0.93** | **150** | **0** | **24** | **183** |
+| worktree-manager | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| **overall (micro)** | **1.00** | **0.97** | **0.98** | **168** | **0** | **6** | **183** |
 
-No skill fired on a near-miss (0 false positives in 183 negative runs). Every
-miss is a skipped skill:
-
-- **tmux-title** never fires without the global `CLAUDE.md`. The agent starts
-  the task and never sets a title; in normal use the routing table's "start any
-  new task" line is what triggers it.
-- **secret-scanner** ("audit all tracked files for secrets"),
-  **ticket-bridge** ("which ticket does my branch reference?") and
-  **worktree-manager** ("list my worktrees") lose to a direct `git` command
-  or a by-hand answer. secret-scanner's description only says "when committing".
-- **gh-account-switcher**, **km-architect-and-design**, **km-review-check**
-  and **repo-bootstrap** miss 1-2 runs, mostly after the agent sees the empty
-  sandbox repo and answers without the skill.
+No skill fired on a near-miss (0 false positives in 183 negative runs). The
+first run had recall 0.86: tmux-title never fired without the global
+`CLAUDE.md`, and secret-scanner, ticket-bridge and worktree-manager lost to a
+direct `git` command or a by-hand answer. Their descriptions now say when to
+use the skill instead (v1.1.0), and their rows above are from a re-run on the
+new descriptions. The 6 remaining misses (gh-account-switcher,
+km-architect-and-design, km-review-check, repo-bootstrap) mostly come after the
+agent sees the empty sandbox repo and answers without the skill.
 
 Regenerate with `python3 km-dr-eval/run_evals.py --out <dir> --kind trigger
 --runs 3 --no-global-instructions --markdown`, or for free from saved

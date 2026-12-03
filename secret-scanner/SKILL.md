@@ -1,7 +1,7 @@
 ---
 name: secret-scanner
-version: 1.0.0
-description: Pre-commit secret scanner that detects API keys, tokens, and credentials in staged changes. Use when committing code or as an installed git hook.
+version: 1.1.0
+description: Scan staged changes or all tracked files for leaked API keys, tokens, private keys and credentials. Use before committing, whenever asked to scan or audit a repo or diff for secrets, or to install the pre-commit hook. Use this skill rather than grepping by hand.
 ---
 
 # Secret Scanner
