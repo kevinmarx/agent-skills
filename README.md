@@ -67,7 +67,7 @@ Morning dashboard showing Linear tickets and GitHub PRs scoped by organization. 
 
 ### tmux-title
 
-Automatically sets your tmux tab title to describe what Claude Code is working on. Called proactively at the start of every task.
+Sets your tmux tab title to describe what Claude Code is working on. The model calls it when the session meaningfully changes trajectory (a new task or a real pivot), not on every prompt.
 
 ### worktree-manager
 

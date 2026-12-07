@@ -8,7 +8,7 @@ When running multiple Claude Code sessions in tmux, every tab just shows the dir
 
 ## Solution
 
-This skill tells Claude to proactively call a script at the start of every task that sets the tmux window name to a short description of the current work.
+This skill lets Claude call a script, when the work meaningfully changes direction, that sets the tmux window name to a short description of the current work.
 
 Your tabs go from:
 
@@ -47,4 +47,4 @@ That's it. Claude Code will automatically discover the skill and start using it.
 
 ## How it works
 
-The `SKILL.md` file instructs Claude to proactively run `set-title.sh` at the start of tasks with a 2-4 word description. The script sets the tmux window name via both ANSI escape sequences and `tmux rename-window`.
+The `SKILL.md` file lets Claude run `set-title.sh` when a new task starts or the work pivots, with a 2-4 word description. The script sets the tmux window name via both ANSI escape sequences and `tmux rename-window`.
