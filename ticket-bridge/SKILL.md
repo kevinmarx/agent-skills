@@ -81,7 +81,7 @@ bash ~/.claude/skills/ticket-bridge/bridge.sh detect
 bash ~/.claude/skills/ticket-bridge/bridge.sh detect --branch-only
 
 # From a specific directory
-bash ~/.claude/skills/ticket-bridge/bridge.sh detect --path /Users/kemarx/workspace/mai/groupme-ios
+bash ~/.claude/skills/ticket-bridge/bridge.sh detect --path $HOME/workspace/mai/groupme-ios
 ```
 
 Output is JSON: `[{"type":"linear","id":"GRO-123"},{"type":"ado","id":"12345"}]`
