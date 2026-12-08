@@ -1,7 +1,7 @@
 ---
 name: tmux-title
-version: 1.2.0
-description: Set the tmux pane title (shown in the pane border, per split) to a 2-4 word summary of what Claude Code is working on. Optional. Use it when the session meaningfully changes trajectory, such as a new task starting or the work pivoting to a different goal. Skip it for follow-ups, clarifications, quick questions and further steps on the same task.
+version: 1.2.1
+description: Set the tmux pane title (shown in the pane border, per split) to a 2-4 word summary of what Claude Code is working on. When a new task starts or the work pivots to a different goal, call it before starting the work. Skip it for follow-ups, clarifications, quick questions and further steps on the same task.
 ---
 
 # tmux-title
