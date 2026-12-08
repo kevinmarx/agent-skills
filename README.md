@@ -133,12 +133,12 @@ left out, since they invoke the skill by definition.
 | session-handoff | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
 | ship-it | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
 | ticket-bridge | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
-| tmux-title | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| tmux-title | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 15 |
 | token-rotator | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
 | worktree-manager | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
-| **overall (micro)** | **1.00** | **0.97** | **0.98** | **168** | **0** | **6** | **183** |
+| **overall (micro)** | **1.00** | **0.97** | **0.98** | **168** | **0** | **6** | **189** |
 
-No skill fired on a near-miss (0 false positives in 183 negative runs). The
+No skill fired on a near-miss (0 false positives in 189 negative runs). The
 first run had recall 0.86: tmux-title never fired without the global
 `CLAUDE.md`, and secret-scanner, ticket-bridge and worktree-manager lost to a
 direct `git` command or a by-hand answer. Their descriptions now say when to
