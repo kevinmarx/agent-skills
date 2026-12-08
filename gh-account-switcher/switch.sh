@@ -47,6 +47,9 @@ find_expected_account() {
     account="${account%"${account##*[![:space:]]}"}"
     # Skip comments and blank lines
     [[ -z "$pattern" || "$pattern" == \#* ]] && continue
+    # Expand a leading $HOME or ~ so the config works for any home directory
+    pattern="${pattern/#\$HOME/$HOME}"
+    pattern="${pattern/#\~/$HOME}"
 
     if [[ "$path" == "$pattern"* ]]; then
       echo "$account"

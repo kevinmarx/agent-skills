@@ -35,9 +35,9 @@ Create a new worktree as a sibling directory to the current repo.
 - Fetches latest from remote before creating
 
 ```bash
-# From /Users/kemarx/workspace/mai/groupme-ios
+# From $HOME/workspace/mai/groupme-ios
 bash worktree.sh new fix-auth
-# Creates: /Users/kemarx/workspace/mai/groupme-ios-fix-auth
+# Creates: $HOME/workspace/mai/groupme-ios-fix-auth
 # Branch: users/kemarx/fix-auth
 
 bash worktree.sh new experiment --base develop
@@ -67,7 +67,7 @@ Print the path to an existing worktree matching the name (partial match supporte
 
 ```bash
 bash worktree.sh switch fix-auth
-# Prints: /Users/kemarx/workspace/mai/groupme-ios-fix-auth
+# Prints: $HOME/workspace/mai/groupme-ios-fix-auth
 ```
 
 ## Linear ticket integration

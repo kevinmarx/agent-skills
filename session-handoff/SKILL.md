@@ -22,7 +22,7 @@ Persist working context at the end of a session and restore it at the start of t
 2. Save the handoff:
 
 ```bash
-bash ~/.claude/skills/session-handoff/handoff.sh save --repo /Users/kemarx/workspace/project --summary "Implemented retry logic for API client, tests passing, still need to wire up config flags"
+bash ~/.claude/skills/session-handoff/handoff.sh save --repo $HOME/workspace/project --summary "Implemented retry logic for API client, tests passing, still need to wire up config flags"
 ```
 
 3. Store any durable insights (patterns learned, architectural decisions, gotchas) to local-memory MCP using the `remember` tool with category `session-insight`. These survive handoff cleanup and are useful across sessions.
@@ -34,7 +34,7 @@ bash ~/.claude/skills/session-handoff/handoff.sh save --repo /Users/kemarx/works
 1. Load the most recent handoff:
 
 ```bash
-bash ~/.claude/skills/session-handoff/handoff.sh load --repo /Users/kemarx/workspace/project
+bash ~/.claude/skills/session-handoff/handoff.sh load --repo $HOME/workspace/project
 ```
 
 2. Check local-memory MCP for repo-level insights using the `recall` tool with a query for the repo name.

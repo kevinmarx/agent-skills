@@ -33,7 +33,7 @@ Subcommands:
 
 Examples:
   bridge.sh detect
-  bridge.sh detect --branch-only --path /Users/kemarx/workspace/mai/app
+  bridge.sh detect --branch-only --path $HOME/workspace/mai/app
   bridge.sh format-pr --tickets "GRO-123,AB#456"
   bridge.sh config --repo .
   bridge.sh config --repo . --set --linear-team groupme --ado-project GroupMe --ado-org nickelgroup

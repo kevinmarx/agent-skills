@@ -23,7 +23,7 @@ cp -r gh-account-switcher ~/.claude/skills/gh-account-switcher
 bash switch.sh
 
 # Switch for a specific path
-bash switch.sh --path /Users/kemarx/workspace/mai/some-repo
+bash switch.sh --path $HOME/workspace/mai/some-repo
 
 # Check current vs expected account without switching
 bash switch.sh --check
@@ -35,9 +35,9 @@ bash switch.sh --quiet
 Account mappings are defined in `accounts.conf`:
 
 ```
-/Users/kemarx/workspace/mai | kemarx_microsoft
-/Users/kemarx/workspace/km  | kevinmarx
-/Users/kemarx/workspace/gm  | kevinmarx
+$HOME/workspace/mai | kemarx_microsoft
+$HOME/workspace/km  | kevinmarx
+$HOME/workspace/gm  | kevinmarx
 ```
 
 ## How it works

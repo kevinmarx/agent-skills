@@ -18,9 +18,9 @@ Automatically switches the active GitHub CLI (`gh`) account based on which works
 
 | Directory Pattern | GitHub Account |
 |---|---|
-| `/Users/kemarx/workspace/mai/*` | `kemarx_microsoft` |
-| `/Users/kemarx/workspace/km/*` | `kevinmarx` |
-| `/Users/kemarx/workspace/gm/*` | `kevinmarx` |
+| `$HOME/workspace/mai/*` | `kemarx_microsoft` |
+| `$HOME/workspace/km/*` | `kevinmarx` |
+| `$HOME/workspace/gm/*` | `kevinmarx` |
 
 Mappings are configured in `accounts.conf`.
 
@@ -31,7 +31,7 @@ Mappings are configured in `accounts.conf`.
 bash ~/.claude/skills/gh-account-switcher/switch.sh
 
 # Switch for a specific path
-bash ~/.claude/skills/gh-account-switcher/switch.sh --path /Users/kemarx/workspace/mai/some-repo
+bash ~/.claude/skills/gh-account-switcher/switch.sh --path $HOME/workspace/mai/some-repo
 
 # Check which account should be active (no switching)
 bash ~/.claude/skills/gh-account-switcher/switch.sh --check
