@@ -1,93 +1,96 @@
 ---
 name: mystatus
-version: 1.0.0
-description: Morning dashboard showing Linear tickets and GitHub PRs scoped by organization. Invoke with `/mystatus <org>` to see what needs attention.
+version: 2.0.0
+description: Total Expert morning dashboard showing my open Jira tickets, unassigned team tickets and GitLab merge requests that need my review or action. Invoke with `/mystatus` to see what needs attention.
 ---
 
 # mystatus
 
-Aggregates Linear tickets and GitHub PRs into a single status view scoped by organization.
+Aggregates Jira tickets and GitLab merge requests for Total Expert into one status view.
+It is read-only: never transition tickets, comment, approve or merge anything.
 
 ## When to Use
 
-When the user runs `/mystatus <org>` (e.g., `/mystatus mai`, `/mystatus gm`).
+When the user runs `/mystatus` or asks what needs their attention this morning.
+Any argument is ignored; Total Expert is the only scope.
 
-## Setup
+## Defaults
 
-This skill requires a config file at `~/.claude/skills/mystatus/config.json`. If it doesn't exist, tell the user to create one. See the README for the config format.
+- Jira site (pass as `cloudId`): `totalexpert.atlassian.net`
+- Team projects for unassigned tickets: `CAMP, COMM, CTM`
+- GitLab group: `total-expert` (filtered inside `status.sh`)
 
 ## How to Execute
 
-### 1. Load config
+Run steps 1–3 in parallel.
 
-Read `~/.claude/skills/mystatus/config.json`. Parse the `orgs` object to find the requested org. If no org argument is given, list the available orgs from the config and stop.
+### 1. Jira: my open tickets
 
-If the org isn't found in config, tell the user and list available orgs.
+Call the Atlassian MCP tool `searchJiraIssuesUsingJql` with:
+- `cloudId`: `totalexpert.atlassian.net`
+- `jql`: `assignee = currentUser() AND statusCategory != Done ORDER BY priority DESC, updated DESC`
+- `fields`: `["summary", "status", "priority"]`
+- `maxResults`: 50
 
-### 2. Linear — My open tickets
-
-For each team in the org's `linearTeams` array, call the Linear MCP tool `list_issues` with:
-- `assignee`: `"me"`
-- `team`: the team key
-- Do NOT pass a `state` filter — Linear's state types (triage, unstarted, started) don't map cleanly and you'll miss tickets
-
-From the results, **exclude** any ticket where status is "Done", "Canceled", "Cancelled", or "Duplicate". Everything else (Triage, Todo, In Progress, In Review, etc.) should be shown.
-
-Sort by priority (Urgent first, then High, Medium, Low, None). Display each ticket as a markdown link using the `url` field from the response:
+Display each issue, keeping the query's order, using its `webUrl`:
 ```
-- [IDENT](url) [Status] Title — Priority
+- [KEY](webUrl) [Status] Summary — Priority
 ```
 
-### 3. Linear — Unassigned tickets
+### 2. Jira: unassigned team tickets
 
-For each team in the org's `linearTeams` array, call `list_issues` with:
-- `team`: the team key
-- `state`: `"unstarted"`
+Call `searchJiraIssuesUsingJql` with:
+- `cloudId`: `totalexpert.atlassian.net`
+- `jql`: `project in (CAMP, COMM, CTM) AND assignee is EMPTY AND statusCategory = "To Do" ORDER BY priority DESC, created DESC`
+- `fields`: `["summary", "status", "priority"]`
+- `maxResults`: 10
 
-From the results, **filter to only tickets where assignee is null/empty** (the MCP tool doesn't reliably support null assignee filtering, so you must filter client-side).
+Use the same format. Note "(showing 10, more exist)" when `hasNextPage` is true.
 
-Display the same linked format. This shows backlog items needing an owner. Cap at 10 to keep the dashboard concise.
+### 3. GitLab: merge requests
 
-### 4. GitHub — PRs needing my review & my PRs needing action
-
-Run the status script:
+Run:
 ```bash
-bash ~/.claude/skills/mystatus/status.sh --org <org>
+bash ~/.claude/skills/mystatus/status.sh
 ```
 
-The script reads config.json, switches the gh account, and outputs JSON for two sections:
-- `prs_to_review`: PRs where I'm requested as a reviewer
-- `my_prs`: My open PRs (with review decision and check status)
+It makes one read-only `glab api graphql` call and prints JSON:
+- `to_review`: MRs in `total-expert/` where I'm a reviewer, excluding drafts, my own MRs,
+  and ones I've already approved or requested changes on. `my_state` is my review state.
+- `needs_action`: my MRs in `total-expert/` with at least one reason: pipeline failed,
+  changes requested, unresolved threads (non-draft only), merge conflicts, or ready to merge.
+- `error`: present instead when `glab` fails. Show it and suggest `! glab auth login`.
 
-Format `prs_to_review` as markdown links using the `url` field:
+Format `to_review`, adding ` (reviewed, awaiting re-review)` when `my_state` is `REVIEWED`:
 ```
-- [owner/repo#number](url) — "title" by @author
-```
-
-Format `my_prs`, filtering to only PRs that need action (changes_requested or failing checks):
-```
-- [owner/repo#number](url) — "title" — Changes requested | Checks failing
+- [ref](url) — "title" by @author
 ```
 
-If a section has no items, show the section header with "(0)" and a "Nothing here" message.
+Format `needs_action`, with a `Draft · ` prefix on the reasons when `draft` is true:
+```
+- [ref](url) — "title" — reason | reason
+```
 
-### 5. Output format
+Shorten `ref` by dropping the leading `total-expert/` and any `developers/` or
+`domain-services/` segment (e.g. `legacy!12703`, `sms-service/sms-service!795`).
 
-Use this structure:
+If a section has no items, show its header with "(0)" and "Nothing here".
+
+### 4. Output format
 
 ```
-## Morning Status — <ORG>
+## Morning Status — Total Expert
 
-### My Linear Tickets (count)
+### My Jira Tickets (count)
 ...
 
-### Unassigned Tickets (count)
+### Unassigned Team Tickets (count)
 ...
 
-### PRs Needing My Review (count)
+### MRs Needing My Review (count)
 ...
 
-### My PRs Needing Action (count)
+### My MRs Needing Action (count)
 ...
 ```
 

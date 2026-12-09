@@ -63,7 +63,7 @@ he didn't ask for.
 
 ### mystatus
 
-Morning dashboard showing Linear tickets and GitHub PRs scoped by organization. Run `/mystatus mai` or `/mystatus gm` to see what needs attention without visiting multiple UIs.
+Total Expert morning dashboard showing your Jira tickets, unassigned team tickets and GitLab merge requests that need your review or action. Run `/mystatus` to see what needs attention without visiting multiple UIs.
 
 ### tmux-title
 
