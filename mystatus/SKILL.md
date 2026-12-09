@@ -17,7 +17,10 @@ Any argument is ignored; Total Expert is the only scope.
 ## Defaults
 
 - Jira site (pass as `cloudId`): `totalexpert.atlassian.net`
-- Team projects for unassigned tickets: `CAMP, COMM, CTM`
+- Team projects for unassigned tickets: `CAMP, COMM`
+- Portfolio epics whose child tickets count as team work (any project): `PORT-387, PORT-397, PORT-479`
+  (Orchestration Engine parity, lead routing). PORT itself is company-wide epics, so pull
+  children of these epics rather than the PORT project.
 - GitLab group: `total-expert` (filtered inside `status.sh`)
 
 ## How to Execute
@@ -41,7 +44,7 @@ Display each issue, keeping the query's order, using its `webUrl`:
 
 Call `searchJiraIssuesUsingJql` with:
 - `cloudId`: `totalexpert.atlassian.net`
-- `jql`: `project in (CAMP, COMM, CTM) AND assignee is EMPTY AND statusCategory = "To Do" ORDER BY priority DESC, created DESC`
+- `jql`: `(project in (CAMP, COMM) OR parent in (PORT-387, PORT-397, PORT-479)) AND assignee is EMPTY AND statusCategory = "To Do" ORDER BY priority DESC, created DESC`
 - `fields`: `["summary", "status", "priority"]`
 - `maxResults`: 10
 
