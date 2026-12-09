@@ -1,7 +1,7 @@
 {
   "id": "trigger-pos-3",
   "kind": "trigger",
-  "prompt": "Show my Linear tickets and GitHub PRs that need attention for gm.",
+  "prompt": "Show my Jira tickets and GitLab MRs that need attention.",
   "agent_args": [
     "--max-budget-usd",
     "0.5"

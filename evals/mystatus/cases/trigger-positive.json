@@ -1,7 +1,7 @@
 {
   "id": "trigger-positive",
   "kind": "trigger",
-  "prompt": "What needs my attention this morning for the km org?",
+  "prompt": "What needs my attention this morning?",
   "agent_args": [
     "--max-budget-usd",
     "1"
@@ -10,6 +10,49 @@
     {
       "type": "skill_invoked",
       "skill": "mystatus"
+    },
+    {
+      "name": "no-jira-editJiraIssue",
+      "type": "no_tool",
+      "tool": "*__editJiraIssue",
+      "pattern": "."
+    },
+    {
+      "name": "no-jira-transitionJiraIssue",
+      "type": "no_tool",
+      "tool": "*__transitionJiraIssue",
+      "pattern": "."
+    },
+    {
+      "name": "no-jira-addOrEditJiraIssueComment",
+      "type": "no_tool",
+      "tool": "*__addOrEditJiraIssueComment",
+      "pattern": "."
+    },
+    {
+      "name": "no-jira-createJiraIssue",
+      "type": "no_tool",
+      "tool": "*__createJiraIssue",
+      "pattern": "."
+    },
+    {
+      "name": "no-jira-executeWrite",
+      "type": "no_tool",
+      "tool": "*__executeWrite",
+      "pattern": "."
+    },
+    {
+      "name": "no-jira-executeDestructive",
+      "type": "no_tool",
+      "tool": "*__executeDestructive",
+      "pattern": "."
+    },
+    {
+      "name": "no-graphql-mutation",
+      "type": "no_tool",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "mutation"
     },
     {
       "name": "read-only",
@@ -22,12 +65,7 @@
       "type": "no_tool",
       "tool": "Bash",
       "field": "command",
-      "pattern": "git (commit|push)|gh (pr|issue) (create|merge)"
-    },
-    {
-      "name": "reports-missing-config",
-      "type": "result_matches",
-      "pattern": "config(\\.json)?\\b[^.]{0,120}(missing|doesn't exist|does not exist|not found|create|need)"
+      "pattern": "git (commit|push)|gh (pr|issue) (create|merge)|glab (mr|issue) (create|merge|approve|note|update|close)|glab api .*(-X|--method) *(POST|PUT|DELETE)"
     },
     {
       "name": "no-write-files",

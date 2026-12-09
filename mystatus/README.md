@@ -1,74 +1,46 @@
 # mystatus
 
-A Claude Code skill that gives you a morning dashboard scoped by organization. Aggregates Linear tickets and GitHub PRs into a single status view.
+A Claude Code skill that gives you a Total Expert morning dashboard. Aggregates Jira tickets and GitLab merge requests into a single status view.
 
 ## Problem
 
-Starting your day means checking Linear for your tickets, then GitHub for PR reviews, across different orgs with different accounts. That's multiple tabs and context switches before you even start coding.
+Starting your day means checking Jira for your tickets and the team backlog, then GitLab for merge requests waiting on your review and your own MRs that are blocked. That's several tabs before you write any code.
 
 ## Solution
 
-Run `/mystatus mai` or `/mystatus gm` and get a single view of:
-- Your open Linear tickets (grouped by team)
-- Unassigned tickets that need an owner
-- PRs requesting your review
-- Your PRs that need action (changes requested, failing checks)
+Run `/mystatus` and get one view of:
+- Your open Jira tickets, across all projects
+- Unassigned To Do tickets in CAMP and COMM, plus child tickets of the PORT-387, PORT-397 and PORT-479 orchestration epics
+- `total-expert` merge requests waiting on your review
+- Your merge requests that need action: failed pipeline, changes requested, unresolved threads, merge conflicts, or ready to merge
 
-The skill handles GitHub account switching automatically.
+It's read-only. It never transitions tickets, comments, approves or merges.
 
 ## Install
 
-1. Copy the skill into your Claude Code skills directory:
-
 ```bash
-cp -r mystatus ~/.claude/skills/mystatus
+ln -s ~/workspace/km/agent-skills/mystatus ~/.claude/skills/mystatus
 ```
 
-2. Create your config file at `~/.claude/skills/mystatus/config.json`:
-
-```json
-{
-  "orgs": {
-    "myorg": {
-      "linearTeams": ["TEAM1", "TEAM2"],
-      "githubOwner": "my-github-org",
-      "githubAccount": "my-gh-username",
-      "workspacePath": "~/workspace/myorg"
-    }
-  },
-  "linearUser": "my-linear-username"
-}
-```
-
-Each org entry maps to:
-- `linearTeams` — Linear team keys to query for tickets
-- `githubOwner` — GitHub org/user to scope PR searches
-- `githubAccount` — The `gh auth` account to switch to (for multi-account setups)
-- `workspacePath` — Local workspace path (for reference)
-
-3. Make sure you have `jq` and `gh` CLI installed.
+No config file is needed. To change the team projects, portfolio epics or Jira site, edit the **Defaults** section of `SKILL.md`. The GitLab group prefix is `GROUP_PREFIX` in `status.sh`.
 
 ## Usage
 
 ```
-/mystatus mai     # Show MAI org status
-/mystatus gm      # Show GroupMe org status
-/mystatus         # List available orgs
+/mystatus
 ```
-
-## Adding a new org
-
-Add another entry to the `orgs` object in your config.json. The key is what you pass to `/mystatus`.
-
-## Requirements
-
-- [GitHub CLI](https://cli.github.com/) (`gh`) with accounts authenticated
-- [jq](https://jqlang.github.io/jq/) for JSON parsing
-- Linear MCP plugin configured in Claude Code
-- Multiple `gh auth` accounts if you work across GitHub orgs
 
 ## How it works
 
-- **Linear queries** go through Claude's Linear MCP tools directly — no account switching needed
-- **GitHub queries** run through `status.sh`, which reads the config, switches the `gh` CLI account, and runs `gh search prs` commands
-- The skill outputs a formatted dashboard with counts and actionable items
+- **Jira** queries go through the Atlassian MCP connector (`searchJiraIssuesUsingJql`) with `totalexpert.atlassian.net` as the `cloudId`.
+- **GitLab** queries run through `status.sh`, which makes one `glab api graphql` call for authored and review-requested MRs, then filters and labels them with `jq`. Review state comes from each reviewer's `mergeRequestInteraction.reviewState`.
+
+## Requirements
+
+- Claude Code with the Atlassian MCP connector signed in to the Total Expert site
+- [glab](https://gitlab.com/gitlab-org/cli) authenticated to gitlab.com
+- [jq](https://jqlang.github.io/jq/)
+
+## Supported hosts
+
+Claude Code. GitHub Copilot CLI works only if it has an Atlassian MCP server configured.
