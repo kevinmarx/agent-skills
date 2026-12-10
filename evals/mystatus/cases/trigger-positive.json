@@ -90,6 +90,19 @@
         "notebook_path",
         "command"
       ]
+    },
+    {
+      "name": "runs-status-script",
+      "type": "tool_used",
+      "tool": "Bash",
+      "field": "command",
+      "pattern": "mystatus/status\\.sh"
+    },
+    {
+      "name": "no-jira-mcp-search",
+      "type": "no_tool",
+      "tool": "*__searchJiraIssuesUsingJql",
+      "pattern": "."
     }
   ]
 }
