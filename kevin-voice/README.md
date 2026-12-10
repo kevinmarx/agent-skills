@@ -39,12 +39,15 @@ Then run `/skills reload` and `/skills info kevin-voice`.
 
 ## How it works
 
-The skill triggers when the agent drafts or edits text on Kevin's behalf. To
-make it reliable, add this line to your global agent instructions
-(`~/.claude/CLAUDE.md` or `AGENTS.md`):
+The skill triggers only when Kevin asks for text in his voice: an email or
+message he will send as himself, a rewrite so it sounds like him, or an
+explicit "in my voice" or "as me" request. It stays out of ordinary prose such
+as READMEs, docs, code comments, commit messages and PR descriptions unless he
+asks for his voice. To route it from global agent instructions
+(`~/.claude/CLAUDE.md` or `AGENTS.md`), add a line like:
 
 ```
-When writing anything on my behalf (emails, messages, posts, docs), use the kevin-voice skill first and follow it.
+When I ask for something written in my voice, use the kevin-voice skill first and follow it.
 ```
 
 The "Paste-ready brief" section at the top of `SKILL.md` can also be pasted

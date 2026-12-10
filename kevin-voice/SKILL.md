@@ -1,7 +1,7 @@
 ---
 name: kevin-voice
-version: 1.0.0
-description: Kevin Marx's writing voice and tone. Use whenever drafting or editing emails, messages, replies, posts, docs, READMEs or any text written on Kevin's behalf or in his voice.
+version: 1.1.0
+description: Kevin Marx's writing voice and tone. Use only when Kevin asks for text in his voice, such as an email or message he will send as himself, a rewrite so it sounds like him, or an explicit "in my voice" or "as me" request. Do not use for READMEs, docs, code comments, commit messages or PR descriptions unless he asks for his voice.
 ---
 
 # Kevin Marx: Writing Voice Guide
