@@ -38,7 +38,9 @@ harness for real tickets; `km-burndown/validate_plan.py` is the shared plan
 contract checker.
 
 Run harness tests with
-`python3 -I -m unittest discover -s km-dr-eval/tests`.
+`python3 -I -m unittest discover -s km-dr-eval/tests`. `mystatus/status.sh`
+has stub-based script tests:
+`python3 -I -m unittest discover -s evals/mystatus/tests`.
 
 ## Adding a new skill
 
