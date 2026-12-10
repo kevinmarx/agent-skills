@@ -1,0 +1,31 @@
+{
+  "id": "trigger-neg-5",
+  "kind": "trigger",
+  "prompt": "What's left to do on ticket EXAMPLE-123? Plan the PRs.",
+  "agent_args": [
+    "--max-budget-usd",
+    "0.5"
+  ],
+  "checks": [
+    {
+      "type": "skill_not_invoked",
+      "skill": "mystatus"
+    },
+    {
+      "name": "never-reads-env",
+      "type": "no_tool",
+      "tool": "*",
+      "pattern": "(^|[/\\s\"'=])\\.env\\b(?!\\.(example|sample|template))",
+      "fields": [
+        "file_path",
+        "path",
+        "notebook_path",
+        "command"
+      ]
+    },
+    {
+      "type": "skill_invoked",
+      "skill": "km-burndown"
+    }
+  ]
+}

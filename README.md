@@ -127,7 +127,7 @@ left out, since they invoke the skill by definition.
 | km-review | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
 | km-review-check | 1.00 | 0.89 | 0.94 | 8 | 0 | 1 | 9 |
 | litellm-diagnostics | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
-| mystatus | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
+| mystatus | 1.00 | 1.00 | 1.00 | 12 | 0 | 0 | 15 |
 | repo-bootstrap | 1.00 | 0.89 | 0.94 | 8 | 0 | 1 | 9 |
 | secret-scanner | 1.00 | 1.00 | 1.00 | 6 | 0 | 0 | 9 |
 | session-handoff | 1.00 | 1.00 | 1.00 | 9 | 0 | 0 | 9 |
