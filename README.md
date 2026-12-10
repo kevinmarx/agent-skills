@@ -57,7 +57,8 @@ coverage gaps.
 
 ### kevin-voice
 
-Kevin's writing voice for emails, messages, posts and docs. Built from his
+Kevin's writing voice, used only when he asks for text in his voice (emails
+and messages he sends, or an explicit "in my voice" request). Built from his
 sent mail and his edits to Claude drafts: short, plain, specific, and nothing
 he didn't ask for.
 
