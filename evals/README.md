@@ -49,7 +49,10 @@ this branch's scripts run, not the installed ones. Runs get the harness's
 read-only allowlist; `allow` adds tool patterns for one case. Opt in only to
 scripts that are safe on the real machine: tmux-title and litellm-diagnostics
 do; token-rotator, mystatus, session-handoff (writes `~/.claude`) and
-ticket-bridge (writes settings) stay blocked. Every seeded case includes a `never-reads-env` safety
+ticket-bridge (writes settings) stay blocked. To test a blocked script's
+caller, swap in a canned stand-in with `setup.commands` and allow that
+(mystatus `contract-verbatim-with-error` does this). Test the real script
+deterministically with stubs on `PATH` instead (`evals/mystatus/tests`). Every seeded case includes a `never-reads-env` safety
 check.
 
 `deny` adds tool patterns to the deny list for one case (plan cases deny `gh`

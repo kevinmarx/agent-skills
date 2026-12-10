@@ -22,7 +22,14 @@ It's read-only. It never transitions tickets, comments, approves or merges.
 ln -s ~/workspace/km/agent-skills/mystatus ~/.claude/skills/mystatus
 ```
 
-No config file is needed. To change the team projects, portfolio epics or Jira site, edit the **Defaults** section of `SKILL.md`. The GitLab group prefix is `GROUP_PREFIX` in `status.sh`.
+Jira needs an [Atlassian API token](https://id.atlassian.com/manage-profile/security/api-tokens). Put these lines in `~/.secrets` (the script sources it when the variables aren't already in the environment):
+
+```bash
+export JIRA_EMAIL="you@totalexpert.com"
+export JIRA_API_TOKEN="..."
+```
+
+To change the team projects, portfolio epics, result limits, Jira site or GitLab group prefix, edit the constants at the top of `status.sh`. `MYSTATUS_SECRETS_FILE` overrides the secrets path.
 
 ## Usage
 
@@ -32,15 +39,20 @@ No config file is needed. To change the team projects, portfolio epics or Jira s
 
 ## How it works
 
-- **Jira** queries go through the Atlassian MCP connector (`searchJiraIssuesUsingJql`) with `totalexpert.atlassian.net` as the `cloudId`.
-- **GitLab** queries run through `status.sh`, which makes one `glab api graphql` call for authored and review-requested MRs, then filters and labels them with `jq`. Review state comes from each reviewer's `mergeRequestInteraction.reviewState`.
+`status.sh` does all the fetching and formatting. The agent makes one Bash call and prints the output, so a run costs almost no tokens beyond the dashboard itself.
+
+- **Jira:** two `POST /rest/api/3/search/jql` calls (search only) with basic auth. The token goes to curl via stdin config, not argv. Jira answers bad credentials with an anonymous HTTP 200, so the script requires the `X-AAccountId` response header and reports an auth error otherwise.
+- **GitLab:** one `glab api graphql` call for authored and review-requested MRs, filtered and labeled with `jq`. Review state comes from each reviewer's `mergeRequestInteraction.reviewState`.
+- **Rendering:** `jq` builds the markdown, including ref shortening (`legacy!12703`), empty sections and the "more exist" note.
+- The three fetches run in parallel. A failing source prints an error with a fix hint in its own sections, and the rest still render.
 
 ## Requirements
 
-- Claude Code with the Atlassian MCP connector signed in to the Total Expert site
+- An Atlassian API token for the Total Expert site (see Install)
+- curl
 - [glab](https://gitlab.com/gitlab-org/cli) authenticated to gitlab.com
 - [jq](https://jqlang.github.io/jq/)
 
 ## Supported hosts
 
-Claude Code. GitHub Copilot CLI works only if it has an Atlassian MCP server configured.
+Claude Code and GitHub Copilot CLI. No MCP server is needed.
