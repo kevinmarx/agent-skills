@@ -177,3 +177,7 @@ ln -s $(pwd)/<skill-name> ~/.claude/skills/<skill-name>
 ```
 
 Claude Code auto-discovers skills in `~/.claude/skills/`.
+
+## Licence
+
+[MIT](LICENSE).
